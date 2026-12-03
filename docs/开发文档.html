@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Move 健身应用 · 开发文档 v1.0</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #1f2937; font-size: 10.5pt; line-height: 1.7; margin: 0; }
+  h1, h2, h3, h4 { color: #0f172a; line-height: 1.35; }
+  h2 { font-size: 17pt; border-left: 6px solid #2563eb; padding-left: 10px; margin: 0 0 14px; page-break-before: always; }
+  h3 { font-size: 13pt; margin: 20px 0 8px; color: #1d4ed8; }
+  h4 { font-size: 11pt; margin: 14px 0 6px; }
+  p { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 9.5pt; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th { background: #eff6ff; color: #1e3a8a; font-weight: 600; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; vertical-align: top; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; }
+  pre { font-family: Consolas, "Microsoft YaHei", monospace; background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 6px; font-size: 8.8pt; line-height: 1.5; white-space: pre-wrap; page-break-inside: avoid; }
+  ul, ol { margin: 4px 0 8px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  .note { border-left: 4px solid #2563eb; background: #eff6ff; padding: 8px 12px; margin: 10px 0; border-radius: 0 6px 6px 0; page-break-inside: avoid; }
+  .warn { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 8px 12px; margin: 10px 0; border-radius: 0 6px 6px 0; page-break-inside: avoid; }
+  .ok { border-left: 4px solid #16a34a; background: #f0fdf4; padding: 8px 12px; margin: 10px 0; border-radius: 0 6px 6px 0; page-break-inside: avoid; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 8.5pt; font-weight: 600; }
+  .p0 { background: #fee2e2; color: #b91c1c; } .p1 { background: #fef3c7; color: #92400e; } .p2 { background: #e0f2fe; color: #075985; }
+  /* 封面 */
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; padding: 0 10mm; background: linear-gradient(160deg, #eff6ff 0%, #ffffff 60%); border-radius: 8px; }
+  .cover .logo { width: 70px; height: 70px; border-radius: 18px; background: #2563eb; color: #fff; font-size: 34pt; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .cover h1 { font-size: 30pt; margin: 26px 0 6px; }
+  .cover .sub { font-size: 14pt; color: #475569; }
+  .cover .meta { margin-top: 40px; font-size: 10.5pt; color: #334155; }
+  .cover .meta td { border: none; padding: 3px 12px 3px 0; }
+  /* 目录 */
+  .toc { page-break-before: always; }
+  .toc h2 { page-break-before: avoid; }
+  .toc ol { font-size: 11pt; line-height: 2; }
+  /* 架构图 */
+  .arch { display: grid; gap: 8px; margin: 10px 0 14px; page-break-inside: avoid; }
+  .layer { border: 1.5px solid #93c5fd; border-radius: 8px; padding: 8px 10px; background: #f8fbff; }
+  .layer b { color: #1e40af; }
+  .boxes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .box { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 8px; font-size: 9pt; }
+  .flow { display: flex; align-items: stretch; gap: 4px; margin: 10px 0; flex-wrap: wrap; page-break-inside: avoid; }
+  .flow .step { flex: 1; min-width: 92px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 8px; padding: 6px 8px; font-size: 9pt; text-align: center; }
+  .flow .step b { display: block; color: #1e40af; font-size: 9.5pt; }
+  .flow .arrow { align-self: center; color: #2563eb; font-weight: 700; }
+  .phone { display: inline-block; width: 31%; vertical-align: top; margin: 0 1% 10px 0; border: 2px solid #334155; border-radius: 16px; padding: 10px 8px; font-size: 8.5pt; min-height: 230px; page-break-inside: avoid; }
+  .phone .t { font-weight: 700; text-align: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px; }
+  .phone .bar { background: #f1f5f9; border-radius: 6px; padding: 3px 6px; margin: 4px 0; }
+  .avoid { page-break-inside: avoid; }
+  .small { font-size: 9pt; color: #475569; }
+</style>
+</head>
+<body>
+
+<!-- ============ 封面 ============ -->
+<div class="cover">
+  <div class="logo">M</div>
+  <h1>Move 健身应用</h1>
+  <div class="sub">开发文档 · 需求、架构、3D 动画管线与开发流程</div>
+  <table class="meta">
+    <tr><td>文档版本</td><td>v1.0（规划阶段）</td></tr>
+    <tr><td>编写日期</td><td>2026 年 12 月 3 日</td></tr>
+    <tr><td>目标平台</td><td>HarmonyOS NEXT（首发，华为 Pura 70 Pro）/ Android / iOS</td></tr>
+    <tr><td>技术方案</td><td>uni-app（Vue 3 + TypeScript）一套代码三端发布</td></tr>
+    <tr><td>3D 动画</td><td>Blender 自制，零素材采购</td></tr>
+    <tr><td>参考产品</td><td>训记（动作库结构与交互参考，素材不使用）</td></tr>
+  </table>
+</div>
+
+<!-- ============ 目录 ============ -->
+<div class="toc">
+  <h2>目录</h2>
+  <ol>
+    <li>项目概述</li>
+    <li>需求与功能范围</li>
+    <li>技术选型</li>
+    <li>系统架构</li>
+    <li>功能模块详细设计</li>
+    <li>页面清单与导航</li>
+    <li>数据模型设计</li>
+    <li>3D 动作动画制作管线</li>
+    <li>动作库内容规划</li>
+    <li>项目目录结构与规范</li>
+    <li>开发环境</li>
+    <li>开发流程与里程碑</li>
+    <li>测试与发布</li>
+    <li>风险与对策</li>
+    <li>附录：待确认事项</li>
+  </ol>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. 项目概述</h2>
+<h3>1.1 项目背景</h3>
+<p>现有健身 App（如训记）动作库完整、3D 动图清晰，但核心内容需付费，且无法按个人习惯深度定制。本项目目标是开发一款<b>自用为主、以后可扩展发布</b>的健身训练 App，核心是：<b>自己安排每日训练任务 + 每个动作都有 3D 动作演示</b>。</p>
+
+<h3>1.2 项目目标</h3>
+<table>
+  <tr><th style="width:22%">目标</th><th>说明</th></tr>
+  <tr><td>自定义训练</td><td>可自由创建每日训练任务、训练模板（如推 / 拉 / 腿），训练中逐组记录重量与次数</td></tr>
+  <tr><td>3D 动作演示</td><td>每个动作配有统一风格的 3D 循环动画（灰色人体 + 红色发力肌肉 + 白底），全部自制</td></tr>
+  <tr><td>完整动作库</td><td>参照训记分类：胸 / 背 / 腿 / 肩首批共 <b>607</b> 个动作，后续扩展其他部位</td></tr>
+  <tr><td>三端可用</td><td>首先在华为 Pura 70 Pro（HarmonyOS 6）跑通，之后打包 Android 与 iOS</td></tr>
+  <tr><td>离线优先</td><td>数据存在手机本地，无网也能完整使用；后期再加云同步</td></tr>
+</table>
+
+<h3>1.3 关键约束</h3>
+<div class="warn">
+<b>HarmonyOS 6 为“纯血鸿蒙”，不能直接安装 Android APK。</b>因此 App 必须原生编译为鸿蒙应用（.hap），技术方案必须官方支持 HarmonyOS NEXT。
+</div>
+<ul>
+  <li>3D 动画不采购商业素材，全部使用免费工具（Blender 等）自制；不拍摄真人视频，参考资料来自网络教学视频。</li>
+  <li>训记的动作<b>名称与分类</b>属通用健身术语可参照；其<b>图片与动画素材不得使用</b>。</li>
+  <li>iOS 版本需要 Mac 电脑与 Apple 开发者账号（每年 99 美元），放在最后阶段。</li>
+</ul>
+
+<h3>1.4 角色分工</h3>
+<table>
+  <tr><th style="width:22%">角色</th><th>职责</th></tr>
+  <tr><td>产品负责人（你）</td><td>确认需求与界面；在 Blender 中审核动作是否标准；真机测试与反馈；提供参考视频资料</td></tr>
+  <tr><td>开发（AI 助手）</td><td>App 全部代码；Blender 自动化脚本（场景、材质、器械、批量渲染）；文档与数据整理</td></tr>
+</table>
+
+<!-- ============ 2 ============ -->
+<h2>2. 需求与功能范围</h2>
+<p>功能按优先级分为三级：<span class="tag p0">P0</span> 第一版必须有；<span class="tag p1">P1</span> 第二版；<span class="tag p2">P2</span> 远期规划。</p>
+<table>
+  <tr><th style="width:15%">模块</th><th style="width:8%">优先级</th><th>功能点</th></tr>
+  <tr><td rowspan="3">动作库</td><td><span class="tag p0">P0</span></td><td>按部位（左侧栏）+ 器械（顶部标签 / 分组）浏览；关键词搜索；缩略图网格；动作详情（3D 动画、要点、目标肌肉）</td></tr>
+  <tr><td><span class="tag p0">P0</span></td><td>自定义动作：新增 / 编辑 / 删除；可选择关联已有动画、上传图片或视频，或仅文字</td></tr>
+  <tr><td><span class="tag p1">P1</span></td><td>收藏 / 置顶动作；常用动作统计；按细分肌群（如背阔肌、股四头）筛选</td></tr>
+  <tr><td rowspan="3">训练计划</td><td><span class="tag p0">P0</span></td><td>创建今日训练：从动作库挑选动作，设置组数、次数、重量、组间休息</td></tr>
+  <tr><td><span class="tag p0">P0</span></td><td>训练模板：保存为模板（推日 / 拉日 / 腿日），一键套用到某天</td></tr>
+  <tr><td><span class="tag p1">P1</span></td><td>周期计划：按星期循环（如一周 5 练），首页显示“今日安排 / 即将到来”</td></tr>
+  <tr><td rowspan="3">训练中</td><td><span class="tag p0">P0</span></td><td>逐组打勾完成，可临时修改重量 / 次数；自动启动组间休息倒计时（震动 / 提示音）</td></tr>
+  <tr><td><span class="tag p0">P0</span></td><td>显示该动作上次成绩；训练中可查看动作动画；训练计时；中途退出可恢复</td></tr>
+  <tr><td><span class="tag p1">P1</span></td><td>超级组 / 递减组标记；屏幕常亮；锁屏通知显示倒计时</td></tr>
+  <tr><td rowspan="2">历史</td><td><span class="tag p0">P0</span></td><td>日历视图查看每天训练；训练详情（动作、组、总容量、时长）</td></tr>
+  <tr><td><span class="tag p1">P1</span></td><td>单个动作的历史记录与个人最佳（PR）</td></tr>
+  <tr><td rowspan="2">统计</td><td><span class="tag p1">P1</span></td><td>训练次数 / 时长 / 总容量趋势；各部位训练频率分布；动作重量变化曲线</td></tr>
+  <tr><td><span class="tag p2">P2</span></td><td>肌群热力图（人体图按训练量着色）</td></tr>
+  <tr><td rowspan="2">我的</td><td><span class="tag p0">P0</span></td><td>单位设置（kg / lb）、默认休息时长；数据导出 / 导入（JSON 文件备份）</td></tr>
+  <tr><td><span class="tag p1">P1</span></td><td>体重记录与曲线；深色模式</td></tr>
+  <tr><td>饮食</td><td><span class="tag p2">P2</span></td><td>热量与蛋白 / 碳水 / 脂肪 / 饮水记录（参考训记首页）</td></tr>
+  <tr><td>高级</td><td><span class="tag p2">P2</span></td><td>可 360° 旋转的实时 3D 动作；云同步；AI 生成训练计划；手表联动</td></tr>
+</table>
+
+<div class="note"><b>第一版（MVP）成功标准：</b>在 Pura 70 Pro 上可以完成“建计划 → 训练中逐组记录 → 查看历史”的完整闭环，动作库可浏览全部 607 个动作，至少 50 个核心动作已有 3D 动画。</div>
+
+<!-- ============ 3 ============ -->
+<h2>3. 技术选型</h2>
+<h3>3.1 跨平台框架对比</h3>
+<table>
+  <tr><th>方案</th><th>Android</th><th>iOS</th><th>HarmonyOS NEXT</th><th>结论</th></tr>
+  <tr><td><b>uni-app（Vue 3）</b></td><td>✔</td><td>✔</td><td>✔ 官方支持</td><td><b>选用</b>：一套代码三端；鸿蒙官方支持最稳；开发效率高</td></tr>
+  <tr><td>Flutter（鸿蒙社区版）</td><td>✔</td><td>✔</td><td>✔ 社区分支</td><td>备选：性能好，但鸿蒙版落后于官方</td></tr>
+  <tr><td>React Native（RNOH）</td><td>✔</td><td>✔</td><td>✔ 华为维护</td><td>配置复杂，不选</td></tr>
+  <tr><td>ArkTS + ArkUI-X</td><td>△</td><td>△</td><td>✔ 最佳</td><td>Android / iOS 端不成熟，不选</td></tr>
+</table>
+
+<h3>3.2 技术栈清单</h3>
+<table>
+  <tr><th style="width:22%">层面</th><th style="width:30%">选型</th><th>说明</th></tr>
+  <tr><td>开发框架</td><td>uni-app · Vue 3 · TypeScript</td><td>组合式 API；TS 提升可维护性</td></tr>
+  <tr><td>开发工具</td><td>HBuilderX 5.38</td><td>uni-app 官方 IDE，负责编码、预览、三端打包</td></tr>
+  <tr><td>鸿蒙编译</td><td>DevEco Studio + HarmonyOS SDK</td><td>HBuilderX 调用其工具链生成 .hap，并负责签名、真机安装</td></tr>
+  <tr><td>状态管理</td><td>Pinia</td><td>uni-app Vue 3 内置支持</td></tr>
+  <tr><td>本地数据</td><td>SQLite（首选）/ uni Storage（兜底）</td><td>封装统一数据访问层（Repository），底层可替换；鸿蒙端 SQLite 需技术验证</td></tr>
+  <tr><td>动画播放</td><td>动态 WebP（首选）/ MP4 循环</td><td>列表只显示静态缩略图，详情页才播放动画</td></tr>
+  <tr><td>图表</td><td>uCharts / 自绘 Canvas</td><td>P1 统计页使用</td></tr>
+  <tr><td>3D 制作</td><td>Blender 5.2 + Python 脚本</td><td>已安装；MPFB2 人体、Rigify 骨骼</td></tr>
+  <tr><td>实时 3D（P2）</td><td>web-view + three.js + glTF</td><td>一个人体模型 + 多段骨骼动画，支持手势旋转</td></tr>
+  <tr><td>版本管理</td><td>Git（本地仓库，可选 GitHub 私有库）</td><td>已安装 Git 2.56</td></tr>
+</table>
+
+<h3>3.3 需要提前验证的技术点（POC）</h3>
+<table>
+  <tr><th style="width:5%">#</th><th style="width:35%">验证项</th><th>通过标准</th><th style="width:22%">不通过的备选</th></tr>
+  <tr><td>1</td><td>uni-app 工程在 Pura 70 Pro 真机运行</td><td>HBuilderX 一键运行到手机，改代码后热更新</td><td>—（必须通过）</td></tr>
+  <tr><td>2</td><td>鸿蒙端本地 SQLite</td><td>建表、增删改查、1 万条记录查询 &lt; 100ms</td><td>UTS 插件封装鸿蒙 relationalStore；或 Storage + JSON 分片</td></tr>
+  <tr><td>3</td><td>动态 WebP 播放</td><td>详情页流畅循环播放，内存稳定</td><td>改用 MP4 + video 组件</td></tr>
+  <tr><td>4</td><td>长列表性能</td><td>600+ 动作网格滚动不卡顿</td><td>虚拟列表 / 分页加载</td></tr>
+  <tr><td>5</td><td>倒计时与震动</td><td>休息倒计时结束震动提醒</td><td>前台提示 + 声音</td></tr>
+</table>
+
+<!-- ============ 4 ============ -->
+<h2>4. 系统架构</h2>
+<h3>4.1 App 分层架构</h3>
+<div class="arch">
+  <div class="layer"><b>表现层（pages / components）</b>
+    <div class="boxes"><span class="box">训练首页</span><span class="box">动作库</span><span class="box">动作详情</span><span class="box">计划编辑</span><span class="box">训练中</span><span class="box">历史</span><span class="box">统计</span><span class="box">我的</span><span class="box">通用组件：动作卡片 / 动画播放器 / 数字键盘 / 倒计时</span></div>
+  </div>
+  <div class="layer"><b>状态层（Pinia stores）</b>
+    <div class="boxes"><span class="box">exerciseStore 动作库</span><span class="box">planStore 计划模板</span><span class="box">workoutStore 训练进行中</span><span class="box">settingsStore 设置</span></div>
+  </div>
+  <div class="layer"><b>业务服务层（services）</b>
+    <div class="boxes"><span class="box">动作检索 / 筛选</span><span class="box">计划套用</span><span class="box">训练会话管理</span><span class="box">统计计算（容量 / PR）</span><span class="box">备份导入导出</span></div>
+  </div>
+  <div class="layer"><b>数据访问层（repositories）</b>
+    <div class="boxes"><span class="box">统一接口</span><span class="box">SQLite 实现</span><span class="box">Storage 兜底实现</span><span class="box">数据库版本迁移</span></div>
+  </div>
+  <div class="layer"><b>资源层（static / 本地文件）</b>
+    <div class="boxes"><span class="box">内置动作数据 JSON</span><span class="box">缩略图 PNG / WebP</span><span class="box">动作动画 WebP / MP4</span><span class="box">用户上传的图片 / 视频</span></div>
+  </div>
+</div>
+
+<h3>4.2 整体产出链路</h3>
+<div class="flow">
+  <div class="step"><b>动作清单</b>607 个动作<br>CSV</div><div class="arrow">→</div>
+  <div class="step"><b>基础动作归类</b>~120 个基础动作 + 变体参数</div><div class="arrow">→</div>
+  <div class="step"><b>Blender 制作</b>动画 + 器械 + 肌肉高亮</div><div class="arrow">→</div>
+  <div class="step"><b>批量渲染</b>缩略图 + 动态 WebP</div><div class="arrow">→</div>
+  <div class="step"><b>App 资源包</b>exercises.json + 媒体文件</div><div class="arrow">→</div>
+  <div class="step"><b>三端打包</b>.hap / .apk / .ipa</div>
+</div>
+
+<h3>4.3 资源分发策略</h3>
+<ul>
+  <li><b>第一版：全部内置</b>。607 个缩略图（约 20KB/个，≈12MB）+ 动画（约 150–300KB/个），已完成的动画随 App 打包。</li>
+  <li><b>动画增多后：</b>App 内置缩略图与核心动画，其余放在静态文件服务器（如对象存储），按需下载并缓存到本地，不需要自建后端。</li>
+  <li>动作数据（名称、分类、肌肉、要点）以 <code>exercises.json</code> 内置，首次启动导入数据库；版本升级时增量合并，不覆盖用户自定义内容。</li>
+</ul>
+
+<!-- ============ 5 ============ -->
+<h2>5. 功能模块详细设计</h2>
+
+<h3>5.1 动作库</h3>
+<ul>
+  <li><b>布局（参照训记）：</b>顶部搜索框 + “+”新增按钮；左侧部位栏（胸 / 背 / 腿 / 肩 …，可展开细分肌群）；右侧顶部器械标签（置顶 / 杠铃 / 哑铃 / 壶铃 / 绳索 / 悍马机 / 史密斯机 / 器械 / TRX&amp;弹力带 / 自重 / 其他），点击跳转到对应分组；内容区为两列卡片网格，按器械分组带标题。</li>
+  <li><b>动作卡片：</b>静态缩略图、动作名称、“已训练 N 次”角标；无动画的动作显示统一占位图。</li>
+  <li><b>搜索：</b>名称模糊匹配 + 拼音首字母（如 “wtwt” 匹配 “哑铃卧推”）+ 别名。</li>
+  <li><b>动作详情：</b>3D 循环动画（可暂停 / 0.5 倍速）、目标肌肉（主要 / 次要）、器械、动作要点（3–5 条）、常见错误、个人历史与 PR、“加入今日训练”按钮。</li>
+</ul>
+
+<h3>5.2 自定义动作</h3>
+<ul>
+  <li>字段：名称（必填）、部位、器械、目标肌肉、要点说明、计量方式（重量×次数 / 仅次数 / 时长 / 距离）。</li>
+  <li>演示素材三选一：关联库中已有动画；从相册上传图片 / GIF / 视频；无素材（显示占位图）。</li>
+  <li>自定义动作与内置动作同等参与计划、记录与统计；内置动作可“复制为自定义”后修改。</li>
+</ul>
+
+<h3>5.3 训练计划与模板</h3>
+<ul>
+  <li><b>今日训练：</b>首页“添加训练” → 选择模板或从动作库多选动作 → 为每个动作设置组（组数、目标次数、重量、休息秒数） → 保存。</li>
+  <li><b>模板：</b>任意一次训练可“存为模板”；模板列表支持排序、复制、重命名。</li>
+  <li><b>周期计划（P1）：</b>将模板排到星期上（如周一胸、周二背），首页自动显示“今日安排 / 即将到来”。</li>
+  <li>动作在计划内可拖动排序、删除、替换为同部位其他动作。</li>
+</ul>
+
+<h3>5.4 训练中（核心交互）</h3>
+<table>
+  <tr><th style="width:24%">交互</th><th>设计</th></tr>
+  <tr><td>进入</td><td>点击“开始训练”，进入全屏训练页，顶部显示总计时</td></tr>
+  <tr><td>逐组记录</td><td>每组一行：重量 | 次数 | ✓。默认带入上次成绩；点击数字弹出大号数字键盘；打勾即完成</td></tr>
+  <tr><td>组间休息</td><td>打勾后自动开始倒计时（默认 90 秒，可按动作单独设置），可 +15 秒 / 跳过，结束震动</td></tr>
+  <tr><td>查看动作</td><td>动作名旁的缩略图可点开动画浮层，不离开训练页</td></tr>
+  <tr><td>临时调整</td><td>增删组、增删动作、替换动作</td></tr>
+  <tr><td>结束</td><td>显示总结：时长、完成组数、总容量（Σ 重量×次数）、新 PR；可添加备注与感受评分</td></tr>
+  <tr><td>异常恢复</td><td>训练状态实时写入本地，App 被杀后重新打开可继续</td></tr>
+</table>
+
+<h3>5.5 历史与统计</h3>
+<ul>
+  <li><b>历史：</b>月历视图，有训练的日期带圆点（颜色表示主要部位）；点开查看当天训练详情，可编辑或删除。</li>
+  <li><b>统计（P1）：</b>周 / 月训练次数与时长；各部位组数占比；单动作最大重量与估算 1RM 曲线（Epley 公式：1RM = 重量 × (1 + 次数/30)）。</li>
+</ul>
+
+<h3>5.6 我的</h3>
+<ul>
+  <li>设置：重量单位、默认休息时长、倒计时提示方式、屏幕常亮。</li>
+  <li>数据：一键导出全部数据为 JSON 文件（保存到手机“文件”），可在新手机导入恢复。</li>
+  <li>关于：版本号、动作库版本、开源组件许可说明。</li>
+</ul>
+
+<!-- ============ 6 ============ -->
+<h2>6. 页面清单与导航</h2>
+<h3>6.1 底部导航（5 个 Tab）</h3>
+<p><b>训练</b>（首页）｜ <b>动作</b>（动作库）｜ <b>历史</b> ｜ <b>统计</b> ｜ <b>我的</b></p>
+
+<h3>6.2 页面清单</h3>
+<table>
+  <tr><th style="width:6%">#</th><th style="width:22%">页面</th><th style="width:30%">路由</th><th>说明</th><th style="width:8%">优先级</th></tr>
+  <tr><td>1</td><td>训练首页</td><td class="mono">pages/home/index</td><td>今日训练、模板入口、开始训练</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>2</td><td>动作库</td><td class="mono">pages/exercise/index</td><td>部位栏 + 器械分组网格 + 搜索</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>3</td><td>动作详情</td><td class="mono">pages/exercise/detail</td><td>动画、要点、肌肉、历史</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>4</td><td>新增 / 编辑动作</td><td class="mono">pages/exercise/edit</td><td>自定义动作表单</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>5</td><td>动作选择器</td><td class="mono">pages/exercise/picker</td><td>多选动作加入计划</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>6</td><td>计划编辑</td><td class="mono">pages/plan/edit</td><td>设置组数、次数、重量、休息</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>7</td><td>模板列表</td><td class="mono">pages/plan/templates</td><td>模板管理</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>8</td><td>训练中</td><td class="mono">pages/workout/active</td><td>逐组记录 + 倒计时</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>9</td><td>训练总结</td><td class="mono">pages/workout/summary</td><td>完成后总结</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>10</td><td>历史</td><td class="mono">pages/history/index</td><td>日历 + 列表</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>11</td><td>训练详情</td><td class="mono">pages/history/detail</td><td>查看 / 编辑某次训练</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>12</td><td>我的 / 设置</td><td class="mono">pages/mine/index</td><td>设置、备份</td><td><span class="tag p0">P0</span></td></tr>
+  <tr><td>13</td><td>统计</td><td class="mono">pages/stats/index</td><td>图表</td><td><span class="tag p1">P1</span></td></tr>
+  <tr><td>14</td><td>周期计划</td><td class="mono">pages/plan/schedule</td><td>按星期排模板</td><td><span class="tag p1">P1</span></td></tr>
+  <tr><td>15</td><td>体重记录</td><td class="mono">pages/mine/weight</td><td>体重曲线</td><td><span class="tag p1">P1</span></td></tr>
+</table>
+
+<div class="avoid"><h3>6.3 核心页面线框示意</h3>
+<div class="phone"><div class="t">训练首页</div>
+  <div class="bar">📅 12月3日 周四</div>
+  <div class="bar"><b>今日安排：胸 + 三头</b><br>6 个动作 · 约 60 分钟<br>[ 开始训练 ]</div>
+  <div class="bar">即将到来：背（周五）</div>
+  <div class="bar">我的模板：推日 / 拉日 / 腿日</div>
+  <div class="bar">[ + 添加训练 ]</div>
+  <div class="small" style="text-align:center;margin-top:8px">训练｜动作｜历史｜统计｜我的</div>
+</div>
+<div class="phone"><div class="t">动作库</div>
+  <div class="bar">🔍 输入动作名搜索 　　 [+]</div>
+  <div class="bar">置顶｜杠铃｜哑铃｜壶铃｜绳索…</div>
+  <div style="display:flex;gap:4px">
+    <div style="width:28%" class="bar">胸<br>背<br>腿<br>肩<br>…</div>
+    <div style="flex:1" class="bar"><b>杠铃</b><br>[图] 杠铃卧推　[图] 暂停卧推<br>[图] 宽距卧推　[图] 上斜卧推<br><b>哑铃</b><br>[图] 哑铃卧推　[图] 哑铃飞鸟</div>
+  </div>
+</div>
+<div class="phone"><div class="t">训练中　⏱ 32:15</div>
+  <div class="bar"><b>[图] 杠铃卧推</b>　上次 60kg×8</div>
+  <div class="bar">1　60kg × 8　✔<br>2　60kg × 8　✔<br>3　62.5kg × 6　○<br>[ + 加一组 ]</div>
+  <div class="bar" style="text-align:center"><b>休息 01:12</b><br>[+15s]　[跳过]</div>
+  <div class="bar">下一个：上斜哑铃卧推</div>
+  <div class="bar">[ 结束训练 ]</div>
+</div></div>
+
+<!-- ============ 7 ============ -->
+<h2>7. 数据模型设计</h2>
+<p>本地 SQLite 数据库，主键统一使用字符串 ID（内置动作用固定编码如 <code>chest_bb_bench_press</code>，用户数据用 UUID），便于以后云同步与导入导出。</p>
+<table>
+  <tr><th style="width:20%">表名</th><th style="width:18%">含义</th><th>主要字段</th></tr>
+  <tr><td class="mono">exercise</td><td>动作</td><td>id, name, alias, pinyin, body_part（胸/背/腿/肩…）, sub_part（上胸/背阔肌…）, equipment, base_motion_id, primary_muscles, secondary_muscles, tips, metric_type（weight_reps / reps / time / distance）, is_builtin, is_custom, is_favorite, sort_order, created_at, updated_at</td></tr>
+  <tr><td class="mono">exercise_media</td><td>动作素材</td><td>id, exercise_id, type（thumb / anim_webp / video / image / gltf）, path, source（builtin / user / remote）, width, height, duration_ms</td></tr>
+  <tr><td class="mono">base_motion</td><td>基础动作</td><td>id, name, rig_action（Blender 动作名）, notes —— 用于 3D 制作关联变体</td></tr>
+  <tr><td class="mono">plan_template</td><td>训练模板</td><td>id, name, note, color, sort_order, created_at</td></tr>
+  <tr><td class="mono">plan_item</td><td>模板中的动作</td><td>id, template_id, exercise_id, sort_order, rest_sec, note</td></tr>
+  <tr><td class="mono">plan_set</td><td>模板中的组</td><td>id, plan_item_id, set_index, target_reps, target_weight, set_type（normal / warmup / drop）</td></tr>
+  <tr><td class="mono">schedule</td><td>周期安排（P1）</td><td>id, weekday 或 date, template_id</td></tr>
+  <tr><td class="mono">workout_session</td><td>一次训练</td><td>id, date, start_at, end_at, duration_sec, template_id, status（active / done）, total_volume, note, rating</td></tr>
+  <tr><td class="mono">workout_exercise</td><td>训练中的动作</td><td>id, session_id, exercise_id, sort_order, rest_sec</td></tr>
+  <tr><td class="mono">workout_set</td><td>实际完成的组</td><td>id, workout_exercise_id, set_index, weight, reps, duration_sec, distance_m, set_type, completed, completed_at</td></tr>
+  <tr><td class="mono">body_weight</td><td>体重（P1）</td><td>id, date, weight_kg, body_fat</td></tr>
+  <tr><td class="mono">setting</td><td>设置</td><td>key, value</td></tr>
+</table>
+<div class="note"><b>关系：</b>exercise 1—N exercise_media；plan_template 1—N plan_item 1—N plan_set；workout_session 1—N workout_exercise 1—N workout_set；exercise.base_motion_id → base_motion（多个变体共享一个基础动作）。</div>
+
+<div class="avoid"><h3>7.1 内置动作数据格式（exercises.json）</h3>
+<pre>{
+  "version": "2026.12.1",
+  "exercises": [
+    {
+      "id": "chest_bb_bench_press",
+      "name": "杠铃卧推",
+      "bodyPart": "胸", "subPart": "中下胸", "equipment": "杠铃",
+      "baseMotion": "bench_press",
+      "variant": { "bench": 0, "grip": "medium", "tool": "barbell" },
+      "primaryMuscles": ["胸大肌"], "secondaryMuscles": ["三角肌前束", "肱三头肌"],
+      "tips": ["肩胛后缩下沉", "杠铃落在乳头连线附近", "推起时不要锁死肘关节"],
+      "metricType": "weight_reps",
+      "media": { "thumb": "thumbs/chest_bb_bench_press.webp", "anim": "anims/bench_press__bb_0.webp" }
+    }
+  ]
+}</pre></div>
+
+<!-- ============ 8 ============ -->
+<h2>8. 3D 动作动画制作管线</h2>
+<h3>8.1 核心思路：基础动作 + 参数化变体</h3>
+<p>607 个动作中大量是同一动作的变体：上斜 / 平板 / 下斜（凳子角度）、杠铃 / 哑铃 / 壶铃（器械）、宽距 / 窄距（握距）、版本 2 / 3、负重 / 辅助等。因此只需手工制作约 <b>100–150 个基础动作</b>，其余由脚本调整参数批量生成。</p>
+<table>
+  <tr><th>基础动作</th><th>变体参数</th><th>可覆盖的动作举例</th></tr>
+  <tr><td>卧推 bench_press</td><td>凳角 −15° / 0° / 30° / 45°；器械 杠铃 / 哑铃 / 史密斯；握距；锤式握法</td><td>杠铃卧推、上斜 / 下斜杠铃卧推、哑铃卧推、上斜哑铃卧推、史密斯卧推、窄距卧推……约 25 个</td></tr>
+  <tr><td>飞鸟 fly</td><td>凳角；器械 哑铃 / 绳索 / 弹力带；站姿 / 仰卧</td><td>哑铃飞鸟、上斜飞鸟、绳索夹胸、弹力绳飞鸟……约 20 个</td></tr>
+  <tr><td>俯卧撑 push_up</td><td>手距、脚垫高、手垫高、跪姿、负重</td><td>俯卧撑、宽距 / 钻石 / 上斜 / 下斜 / 跪姿俯卧撑……约 30 个</td></tr>
+  <tr><td>划船 row</td><td>躯干角度、握法、单 / 双臂、器械</td><td>杠铃划船、哑铃划船、T 杆划船、绳索坐姿划船……约 45 个</td></tr>
+  <tr><td>下拉 / 引体 pulldown</td><td>握距、正 / 反 / 对握、坐 / 悬垂</td><td>高位下拉、引体向上、反手 / 窄距 / 辅助引体……约 35 个</td></tr>
+  <tr><td>深蹲 squat</td><td>负重位置（背 / 前 / 高脚杯）、站距、器械</td><td>杠铃深蹲、前蹲、哑铃 / 壶铃深蹲、相扑深蹲、史密斯深蹲……约 30 个</td></tr>
+  <tr><td>硬拉 hinge</td><td>膝角（直腿 / 罗马尼亚 / 常规）、站距、器械</td><td>硬拉、罗马尼亚硬拉、相扑硬拉、直腿硬拉……约 15 个</td></tr>
+  <tr><td>弓步 lunge</td><td>方向（前 / 后 / 侧）、后脚抬高、器械</td><td>箭步蹲、保加利亚蹲、侧弓步、箭步走……约 30 个</td></tr>
+  <tr><td>推举 overhead_press</td><td>坐 / 站、器械、握法</td><td>杠铃推举、哑铃推肩、阿诺德推举、器械推举……约 35 个</td></tr>
+  <tr><td>侧平举 / 前平举 raise</td><td>方向、躯干角度、器械</td><td>侧平举、前平举、俯身飞鸟、绳索侧平举……约 40 个</td></tr>
+</table>
+
+<h3>8.2 制作流程</h3>
+<div class="flow">
+  <div class="step"><b>① 人体模型</b>MPFB2 生成<br>（CC0 可商用）</div><div class="arrow">→</div>
+  <div class="step"><b>② 骨骼绑定</b>Rigify<br>IK 控制器</div><div class="arrow">→</div>
+  <div class="step"><b>③ 动作</b>关键帧<br>起始↔结束姿势</div><div class="arrow">→</div>
+  <div class="step"><b>④ 器械</b>参数化建模<br>Child Of 约束</div><div class="arrow">→</div>
+  <div class="step"><b>⑤ 肌肉高亮</b>分区遮罩<br>按动作着色</div><div class="arrow">→</div>
+  <div class="step"><b>⑥ 渲染导出</b>脚本批量<br>WebP / 缩略图</div>
+</div>
+<table>
+  <tr><th style="width:18%">步骤</th><th>具体做法</th><th style="width:20%">负责</th></tr>
+  <tr><td>① 人体模型</td><td>Blender 插件 MPFB2 生成中性体型男性模型，减面到约 2–3 万面；统一浅灰材质</td><td>AI 脚本 + 你确认外观</td></tr>
+  <tr><td>② 骨骼</td><td>Rigify 生成骨骼，手脚使用 IK，便于“手握杠铃、脚踩地面”</td><td>AI 脚本</td></tr>
+  <tr><td>③ 动作</td><td>健身动作大多为往复运动：定义 2–4 个关键姿势（起始 / 离心底部 / 顶峰），脚本生成关键帧与缓入缓出，循环 2–3 秒；参考网络教学视频调整角度</td><td>AI 生成初版，<b>你审核并微调</b></td></tr>
+  <tr><td>④ 器械</td><td>杠铃（杆 + 片）、哑铃、壶铃、可调卧推凳、绳索把手、史密斯架、引体架等参数化建模；器械通过约束绑定到手部骨骼</td><td>AI 脚本</td></tr>
+  <tr><td>⑤ 肌肉高亮</td><td>在模型上绘制约 20 个肌群分区（胸大肌上 / 中下、背阔肌、斜方肌、三角肌前 / 中 / 后束、股四头、腘绳肌、臀大肌……），每个分区存为顶点组；渲染时按动作的目标肌肉把对应分区染红</td><td>AI 脚本 + 你确认</td></tr>
+  <tr><td>⑥ 渲染</td><td>EEVEE 渲染，白底、柔光、固定 3/4 侧视角；输出帧序列，再合成为动态 WebP，同时导出首帧缩略图</td><td>AI 脚本全自动</td></tr>
+</table>
+
+<h3>8.3 输出规格</h3>
+<table>
+  <tr><th>产物</th><th>规格</th><th>命名</th></tr>
+  <tr><td>动画</td><td>512×512，24 fps，2–3 秒无缝循环，动态 WebP，目标 &lt; 300KB</td><td class="mono">anims/{base}__{variant}.webp</td></tr>
+  <tr><td>缩略图</td><td>256×256 静态 WebP，目标 &lt; 25KB</td><td class="mono">thumbs/{exercise_id}.webp</td></tr>
+  <tr><td>源文件</td><td>每个基础动作一个 .blend，变体参数写在 JSON 中</td><td class="mono">blender/motions/{base}.blend</td></tr>
+  <tr><td>实时 3D（P2）</td><td>人体 glTF（≈3MB）+ 每个动作骨骼动画（几十 KB）</td><td class="mono">gltf/{base}.glb</td></tr>
+</table>
+
+<h3>8.4 质量检查标准</h3>
+<ul>
+  <li>动作轨迹与关节角度符合标准教学（对照参考视频）；脚不穿地、手不脱离器械、器械不穿身体。</li>
+  <li>首尾帧衔接无跳帧；动作节奏离心慢、向心稍快。</li>
+  <li>高亮肌肉与动作目标肌肉一致；整体风格（光照、角度、颜色）全库统一。</li>
+</ul>
+
+<!-- ============ 9 ============ -->
+<h2>9. 动作库内容规划</h2>
+<h3>9.1 现有清单统计（录屏识别结果）</h3>
+<table>
+  <tr><th>部位</th><th>动作数</th><th>器械分组</th></tr>
+  <tr><td>胸</td><td>143</td><td rowspan="4">杠铃 / 哑铃 / 壶铃 / 绳索 / 悍马机 / 史密斯机 / 器械 / TRX&amp;弹力带 / 自重 / 其他</td></tr>
+  <tr><td>背</td><td>167</td></tr>
+  <tr><td>腿</td><td>160</td></tr>
+  <tr><td>肩</td><td>137</td></tr>
+  <tr><th>合计</th><th>607</th><th>详见 docs/动作清单.csv</th></tr>
+</table>
+
+<h3>9.2 3D 动画分批计划</h3>
+<table>
+  <tr><th style="width:12%">批次</th><th style="width:16%">数量</th><th>内容</th></tr>
+  <tr><td>试点</td><td>1 个</td><td>哑铃卧推：走通“建模 → 动画 → 高亮 → 渲染 → App 播放”全流程，确定风格</td></tr>
+  <tr><td>第 1 批</td><td>约 50 个</td><td>四个部位最常用的杠铃 / 哑铃 / 自重动作（如卧推、飞鸟、俯卧撑、划船、引体、下拉、深蹲、硬拉、弓步、推举、侧平举等及其主要变体）</td></tr>
+  <tr><td>第 2 批</td><td>约 150 个</td><td>绳索、器械、史密斯类及凳角 / 握距变体</td></tr>
+  <tr><td>第 3 批</td><td>约 400 个</td><td>其余变体、TRX / 弹力带 / 吊环、拉伸与热身类</td></tr>
+  <tr><td>后续</td><td>—</td><td>扩展二头、三头、臀部、腹部、核心等部位</td></tr>
+</table>
+
+<h3>9.3 数据整理工作</h3>
+<ol>
+  <li>为 607 个动作补充：唯一 ID、基础动作归属、变体参数、目标肌肉、动作要点。</li>
+  <li>校对识别错字（如“弹力带pallor推”应为 Pallof 推），合并同义动作，标注别名。</li>
+  <li>细分肌群（上胸 / 中下胸、背阔肌 / 菱形肌、股四头 / 腘绳肌等）归类。</li>
+</ol>
+
+<!-- ============ 10 ============ -->
+<h2>10. 项目目录结构与规范</h2>
+<pre>Move-健身应用开发/
+├─ app/                      # uni-app 工程（HBuilderX 打开此目录）
+│  ├─ pages/                 # 页面（home / exercise / plan / workout / history / stats / mine）
+│  ├─ components/            # 通用组件（ExerciseCard、AnimPlayer、NumPad、RestTimer…）
+│  ├─ stores/                # Pinia 状态
+│  ├─ services/              # 业务逻辑
+│  ├─ repositories/          # 数据访问层（sqlite / storage 两种实现）
+│  ├─ db/                    # 建表与迁移脚本
+│  ├─ static/
+│  │  ├─ data/exercises.json # 内置动作数据
+│  │  ├─ thumbs/             # 缩略图
+│  │  └─ anims/              # 动画
+│  ├─ utils/                 # 工具函数（日期、单位换算、拼音检索）
+│  ├─ harmony-configs/       # 鸿蒙工程配置
+│  ├─ manifest.json  pages.json  App.vue  main.ts
+├─ blender/                  # 3D 制作
+│  ├─ base/                  # 人体模型、骨骼、肌肉分区、器械库 .blend
+│  ├─ motions/               # 每个基础动作的 .blend
+│  ├─ scripts/               # Python 自动化脚本（场景、动作生成、批量渲染）
+│  └─ variants.json          # 变体参数表
+├─ assets-out/               # 渲染输出（同步到 app/static）
+├─ tools/                    # 数据处理脚本（清单 → exercises.json）
+├─ docs/                     # 文档：开发文档、动作清单、参考资料
+└─ README.md</pre>
+
+<h3>10.1 开发规范</h3>
+<ul>
+  <li>代码：Vue 3 <code>&lt;script setup lang="ts"&gt;</code>；组件大驼峰命名，文件夹小写；注释使用简体中文。</li>
+  <li>样式：统一设计变量（主色 #2563EB、圆角、间距）；尺寸使用 rpx 适配不同屏幕。</li>
+  <li>Git：每完成一个功能提交一次，提交信息中文简述，如 “feat: 动作库搜索”；里程碑打标签 v0.1、v0.2…</li>
+  <li>安全：签名证书、密码等不进入代码仓库（.gitignore 排除）。</li>
+</ul>
+
+<!-- ============ 11 ============ -->
+<h2>11. 开发环境</h2>
+<table>
+  <tr><th style="width:22%">软件</th><th style="width:16%">状态</th><th>位置 / 说明</th></tr>
+  <tr><td>HBuilderX 5.38</td><td>已安装</td><td class="mono">D:\DevTools\HBuilderX\HBuilderX.exe</td></tr>
+  <tr><td>DevEco Studio</td><td>待下载（需登录华为账号）</td><td class="mono">D:\DevTools\DevEco Studio</td></tr>
+  <tr><td>HarmonyOS SDK</td><td>待安装</td><td class="mono">D:\DevTools\HarmonySDK</td></tr>
+  <tr><td>Blender 5.2.2</td><td>已安装</td><td>MPFB2 插件待安装</td></tr>
+  <tr><td>Node.js 24 / Git 2.56 / VS Code</td><td>已安装</td><td>—</td></tr>
+  <tr><td>Python 工具环境</td><td>已安装</td><td class="mono">D:\DevTools\venv-tools</td></tr>
+  <tr><td>Android Studio</td><td>暂不需要</td><td>Android 打包可用 HBuilderX 云打包或本地 SDK，后期再定</td></tr>
+  <tr><td>Mac + Xcode</td><td>暂缺</td><td>iOS 阶段再解决</td></tr>
+</table>
+
+<h3>11.1 手机端准备（Pura 70 Pro）</h3>
+<ol>
+  <li>设置 → 关于手机 → 连续点击“软件版本”7 次，打开开发者模式。</li>
+  <li>设置 → 系统 → 开发人员选项 → 打开“USB 调试”（必要时打开“无线调试”）。</li>
+  <li>数据线连接电脑，手机弹窗选择“允许 USB 调试”，连接方式选“传输文件”。</li>
+  <li>注册并实名认证华为开发者账号；在 DevEco Studio 中登录，用于自动签名并安装到手机。</li>
+</ol>
+<div class="note">当前检测：电脑已识别到 “HUAWEI Pura 70 Pro”（文件传输模式）。安装 DevEco Studio 后用 <code>hdc list targets</code> 确认调试连接。</div>
+
+<!-- ============ 12 ============ -->
+<h2>12. 开发流程与里程碑</h2>
+<p>按“先跑通、再做全、后打磨”的原则推进，App 开发与 3D 制作两条线并行。工期为估算，按每周投入若干晚上计算。</p>
+
+<div class="flow">
+  <div class="step"><b>M0</b>环境搭建<br>约 2 天</div><div class="arrow">→</div>
+  <div class="step"><b>M1</b>技术验证<br>约 1 周</div><div class="arrow">→</div>
+  <div class="step"><b>M2</b>MVP 开发<br>约 3–4 周</div><div class="arrow">→</div>
+  <div class="step"><b>M3</b>3D 批量<br>持续进行</div><div class="arrow">→</div>
+  <div class="step"><b>M4</b>增强打磨<br>约 2–3 周</div><div class="arrow">→</div>
+  <div class="step"><b>M5</b>三端发布<br>约 1–2 周</div>
+</div>
+
+<h3>M0 · 环境搭建</h3>
+<table>
+  <tr><th style="width:55%">任务</th><th>验收标准</th></tr>
+  <tr><td>安装 HBuilderX、DevEco Studio、HarmonyOS SDK（D 盘独立目录）</td><td>两个软件可正常启动</td></tr>
+  <tr><td>手机开启 USB 调试，注册华为开发者账号</td><td><code>hdc list targets</code> 能看到手机</td></tr>
+  <tr><td>创建 uni-app 工程、初始化 Git 仓库</td><td>Hello World 在 P70 上运行</td></tr>
+</table>
+
+<h3>M1 · 技术验证（POC）</h3>
+<table>
+  <tr><th style="width:55%">任务</th><th>验收标准</th></tr>
+  <tr><td>App 线：SQLite 读写、动态 WebP 播放、600 项列表滚动、倒计时震动</td><td>第 3.3 节五项全部有结论</td></tr>
+  <tr><td>3D 线：人体模型 + 骨骼 + 肌肉分区 + 器械 + 渲染脚本，产出“哑铃卧推”试点</td><td>你确认动画风格；WebP 在 App 中正常播放</td></tr>
+  <tr><td>数据线：607 个动作补全 ID、基础动作归类、目标肌肉</td><td>生成 exercises.json v1</td></tr>
+</table>
+
+<h3>M2 · MVP 开发</h3>
+<table>
+  <tr><th style="width:12%">周</th><th style="width:45%">任务</th><th>验收标准</th></tr>
+  <tr><td>第 1 周</td><td>工程骨架、底部导航、设计规范、数据层与建表、导入内置动作</td><td>5 个 Tab 可切换，数据库有 607 条动作</td></tr>
+  <tr><td>第 2 周</td><td>动作库（部位栏、器械分组、搜索）、动作详情、自定义动作</td><td>可浏览 / 搜索 / 新增动作</td></tr>
+  <tr><td>第 3 周</td><td>计划编辑、动作选择器、模板管理、训练首页</td><td>可建今日训练并存为模板</td></tr>
+  <tr><td>第 4 周</td><td>训练中页面、休息倒计时、训练总结、历史日历与详情、数据备份</td><td>完整闭环可用，你开始日常试用</td></tr>
+</table>
+
+<h3>M3 · 3D 动画批量制作（与 M2、M4 并行）</h3>
+<ul>
+  <li>第 1 批 50 个核心动作 → 第 2 批 150 个 → 第 3 批其余；每批完成后由你审核，合格后同步进 App。</li>
+  <li>每个基础动作流程：AI 生成初版关键帧 → 渲染预览 → 你提意见 → 修改 → 批量导出全部变体。</li>
+</ul>
+
+<h3>M4 · 增强与打磨</h3>
+<ul>
+  <li>统计图表、周期计划、动作 PR、体重记录、深色模式。</li>
+  <li>性能优化（启动速度、列表、内存）、交互细节、异常恢复。</li>
+  <li>根据你的日常使用反馈迭代。</li>
+</ul>
+
+<h3>M5 · 三端发布</h3>
+<ul>
+  <li><b>鸿蒙：</b>正式签名打包 .hap 安装到 P70；如需上架则走 AppGallery Connect 审核。</li>
+  <li><b>Android：</b>打包 .apk（本地或云打包），在安卓手机测试。</li>
+  <li><b>iOS：</b>需要 Mac + Apple 开发者账号，打包 .ipa 用 TestFlight 安装。</li>
+</ul>
+
+<!-- ============ 13 ============ -->
+<h2>13. 测试与发布</h2>
+<table>
+  <tr><th style="width:20%">类型</th><th>内容</th></tr>
+  <tr><td>功能测试</td><td>每个页面按验收标准逐项测试；重点测训练中数据不丢失（切后台、杀进程、来电）</td></tr>
+  <tr><td>数据测试</td><td>导出 → 清空 → 导入后数据完全一致；数据库升级不丢失用户数据</td></tr>
+  <tr><td>兼容测试</td><td>鸿蒙（P70 主测）→ 安卓 → iOS；不同屏幕尺寸、深色模式</td></tr>
+  <tr><td>性能测试</td><td>冷启动 &lt; 2 秒；动作库滚动流畅；动画播放内存稳定</td></tr>
+  <tr><td>试用迭代</td><td>MVP 完成后你日常使用 1–2 周，收集问题清单逐条处理</td></tr>
+</table>
+<p><b>版本号规则：</b>v0.x 为开发版（M1=v0.1、M2=v0.5），MVP 稳定后为 v1.0。</p>
+
+<!-- ============ 14 ============ -->
+<h2>14. 风险与对策</h2>
+<table>
+  <tr><th style="width:26%">风险</th><th style="width:12%">影响</th><th>对策</th></tr>
+  <tr><td>鸿蒙端某些能力（SQLite、文件、震动）uni-app 支持不完整</td><td>高</td><td>M1 先验证；数据层抽象可替换；必要时写 UTS 插件调用鸿蒙原生 API</td></tr>
+  <tr><td>3D 动画工作量大、进度慢</td><td>高</td><td>基础动作 + 参数化变体；分批交付；无动画动作先用占位图，不阻塞 App</td></tr>
+  <tr><td>自制动作不够标准</td><td>中</td><td>对照网络教学视频；你作为健身者审核；建立质检清单</td></tr>
+  <tr><td>安装包体积过大</td><td>中</td><td>WebP 压缩；非核心动画改为按需下载</td></tr>
+  <tr><td>iOS 缺少 Mac 设备</td><td>中</td><td>放在最后阶段；可借用 Mac 或使用云 Mac 服务</td></tr>
+  <tr><td>素材版权</td><td>中</td><td>只使用 CC0 / 自制资源；不使用训记或其他 App 的图片与动画</td></tr>
+  <tr><td>手机数据丢失</td><td>中</td><td>P0 即提供导出备份；P2 加云同步</td></tr>
+</table>
+
+<!-- ============ 15 ============ -->
+<h2>15. 附录：待确认事项</h2>
+<table>
+  <tr><th style="width:6%">#</th><th>事项</th><th style="width:36%">建议</th></tr>
+  <tr><td>1</td><td>App 正式名称与图标</td><td>暂定 “Move”</td></tr>
+  <tr><td>2</td><td>是否计划上架应用市场（影响素材许可、隐私协议、账号体系）</td><td>先自用，架构预留上架能力</td></tr>
+  <tr><td>3</td><td>3D 人体形象（性别、体型、是否显示面部）</td><td>中性偏健壮男性、无面部细节，与训记风格接近</td></tr>
+  <tr><td>4</td><td>动画视角是否需要多角度</td><td>第一版固定 3/4 侧视角，P2 实时 3D 支持旋转</td></tr>
+  <tr><td>5</td><td>是否需要饮食模块</td><td>P2 再做</td></tr>
+  <tr><td>6</td><td>第一批 50 个核心动作名单</td><td>由 AI 先拟定，你从清单中勾选调整</td></tr>
+</table>
+<div class="ok"><b>下一步：</b>你确认本文档 → 完成 M0 环境搭建（HBuilderX 已安装；DevEco Studio 需要登录华为账号下载）→ 进入 M1 技术验证与 3D 试点。</div>
+
+</body>
+</html>
