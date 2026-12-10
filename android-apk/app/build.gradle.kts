@@ -49,7 +49,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("webp", "png", "json")
+        noCompress += listOf("webp")
     }
 
     compileOptions {
