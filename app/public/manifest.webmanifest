@@ -1,0 +1,26 @@
+{
+  "name": "MoveFit · 旗舰黑金健身",
+  "short_name": "MoveFit",
+  "description": "891 全量 3D 动作、推拉腿与有氧打卡、组间休息后台定时提醒",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07090D",
+  "theme_color": "#07090D",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/static/icons/icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+import { common } from '@kit.AbilityKit'
+import { reminderAgentManager } from '@kit.BackgroundTasksKit'
+import { notificationManager } from '@kit.NotificationKit'
+import { vibrator } from '@kit.SensorServiceKit'
+import { getAbilityContext } from '@dcloudio/uni-runtime'
+import {
+  RequestReminderPermission,
+  ScheduleRestReminder,
+  CancelRestReminder,
+  TriggerNativeVibrate,
+  ReminderPermissionResult,
+  ScheduleReminderResult,
+  ReminderPermissionOptions,
+  ScheduleReminderOptions,
+  CancelReminderOptions,
+  NativeVibrateOptions,
+} from '../interface.uts'
+
+let lastReminderId: number = -1
+
+async function ensureNotificationEnabled(): Promise<boolean> {
+  try {
+    const enabled: boolean = await notificationManager.isNotificationEnabled()
+    if (enabled) {
+      try {
+        await notificationManager.addSlot(notificationManager.SlotType.SOCIAL_COMMUNICATION)
+      } catch (_e) {}
+      return true
+    }
+    const ctx = getAbilityContext() as common.UIAbilityContext
+    if (ctx) {
+      await notificationManager.requestEnableNotification(ctx)
+      const after: boolean = await notificationManager.isNotificationEnabled()
+      if (after) {
+        try {
+          await notificationManager.addSlot(notificationManager.SlotType.SOCIAL_COMMUNICATION)
+        } catch (_e) {}
+      }
+      return after
+    }
+    return false
+  } catch (_err) {
+    return false
+  }
+}
+
+export const requestReminderPermission: RequestReminderPermission = function (options?: ReminderPermissionOptions) {
+  ensureNotificationEnabled().then((enabled: boolean) => {
+    const res: ReminderPermissionResult = {
+      enabled: enabled,
+      message: enabled ? '已授权系统后台倒计时弹窗与横幅通知' : '未开启通知权限，请在系统设置中允许 MoveFit 通知与横幅',
+    }
+    options?.success?.(res)
+  }).catch((err: any) => {
+    options?.fail?.(err)
+  })
+}
+
+export const scheduleRestReminder: ScheduleRestReminder = function (options: ScheduleReminderOptions) {
+  const sec: number = Math.max(1, Math.round(options.seconds || 1))
+  const run = async (): Promise<number> => {
+    if (lastReminderId >= 0) {
+      try {
+        await reminderAgentManager.cancelReminder(lastReminderId)
+      } catch (_e) {}
+      lastReminderId = -1
+    } else {
+      try {
+        await reminderAgentManager.cancelAllReminders()
+      } catch (_e) {}
+    }
+
+    const enabled: boolean = await ensureNotificationEnabled()
+    if (!enabled) {
+      throw new Error('通知权限未开启，无法发布后台倒计时提醒')
+    }
+
+    const timerReq: reminderAgentManager.ReminderRequestTimer = {
+      reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+      triggerTimeInSeconds: sec,
+      title: options.title || 'MoveFit · 休息结束',
+      content: options.content || '时间到了，该继续下一组训练了！',
+      expiredContent: '组间休息已结束，点击回到 MoveFit 继续开练',
+      ringDuration: 6,
+      notificationId: 9001,
+      slotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
+      tapDismissed: true,
+      actionButton: [
+        {
+          title: '继续训练',
+          type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE,
+        },
+      ],
+      wantAgent: {
+        pkgName: 'com.movefit.app',
+        abilityName: 'EntryAbility',
+      },
+      maxScreenWantAgent: {
+        pkgName: 'com.movefit.app',
+        abilityName: 'EntryAbility',
+      },
+    }
+
+    const reminderId: number = await reminderAgentManager.publishReminder(timerReq)
+    lastReminderId = reminderId
+    return reminderId
+  }
+
+  run().then((reminderId: number) => {
+    const res: ScheduleReminderResult = { reminderId: reminderId }
+    options.success?.(res)
+  }).catch((err: any) => {
+    options.fail?.(err)
+  })
+}
+
+export const cancelRestReminder: CancelRestReminder = function (options?: CancelReminderOptions) {
+  const targetId: number = (options && typeof options.reminderId === 'number') ? options.reminderId : lastReminderId
+  const run = async (): Promise<void> => {
+    if (targetId >= 0) {
+      try {
+        await reminderAgentManager.cancelReminder(targetId)
+      } catch (_e) {}
+    }
+    try {
+      await reminderAgentManager.cancelAllReminders()
+    } catch (_e) {}
+    lastReminderId = -1
+  }
+  run().then(() => {
+    options?.success?.()
+  }).catch((err: any) => {
+    options?.fail?.(err)
+  })
+}
+
+export const triggerNativeVibrate: TriggerNativeVibrate = function (options?: NativeVibrateOptions) {
+  const duration: number = Math.max(40, Math.min(2000, Math.round(options?.duration || 450)))
+  try {
+    const effect: vibrator.VibrateTime = {
+      type: 'time',
+      duration: duration,
+    }
+    const attr: vibrator.VibrateAttribute = {
+      id: 0,
+      usage: 'alarm',
+    }
+    vibrator.startVibration(effect, attr).then(() => {
+      options?.success?.()
+    }).catch((err: any) => {
+      options?.fail?.(err)
+    })
+  } catch (err) {
+    options?.fail?.(err)
+  }
+}

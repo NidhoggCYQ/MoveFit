@@ -1,0 +1,38 @@
+export type ReminderPermissionResult = {
+  enabled: boolean
+  message: string
+}
+
+export type ScheduleReminderResult = {
+  reminderId: number
+}
+
+export type ReminderPermissionOptions = {
+  success?: (res: ReminderPermissionResult) => void
+  fail?: (err: any) => void
+}
+
+export type ScheduleReminderOptions = {
+  seconds: number
+  title?: string
+  content?: string
+  success?: (res: ScheduleReminderResult) => void
+  fail?: (err: any) => void
+}
+
+export type CancelReminderOptions = {
+  reminderId?: number
+  success?: () => void
+  fail?: (err: any) => void
+}
+
+export type NativeVibrateOptions = {
+  duration?: number
+  success?: () => void
+  fail?: (err: any) => void
+}
+
+export type RequestReminderPermission = (options?: ReminderPermissionOptions) => void
+export type ScheduleRestReminder = (options: ScheduleReminderOptions) => void
+export type CancelRestReminder = (options?: CancelReminderOptions) => void
+export type TriggerNativeVibrate = (options?: NativeVibrateOptions) => void

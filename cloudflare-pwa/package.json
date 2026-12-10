@@ -1,0 +1,17 @@
+{
+  "name": "movefit-cloudflare-pwa",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy:dry": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy",
+    "secrets:upload": "wrangler secret bulk .secrets.json",
+    "test:crypto": "node test_webpush.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "latest",
+    "@cloudflare/workers-types": "latest"
+  }
+}

@@ -1,9 +1,9 @@
 {
-    "name" : "Move",
+    "name" : "MoveFit",
     "appid" : "",
-    "description" : "Move 健身训练应用",
-    "versionName" : "0.0.1",
-    "versionCode" : 1,
+    "description" : "MoveFit 旗舰黑金跨平台健身训练与全量 3D 动作指导应用",
+    "versionName" : "0.3.0",
+    "versionCode" : 30,
     "transformPx" : false,
     "vueVersion" : "3",
     "locale" : "zh-Hans",
@@ -11,19 +11,58 @@
         "usingComponents" : true,
         "nvueStyleCompiler" : "uni-app",
         "compilerVersion" : 3,
+        "darkmode" : true,
         "splashscreen" : {
             "alwaysShowBeforeRender" : true,
             "waiting" : true,
             "autoclose" : true,
             "delay" : 0
+        },
+        "distribute" : {
+            "android" : {
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                    "<uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>"
+                ]
+            },
+            "ios" : {},
+            "icons" : {
+                "android" : {
+                    "hdpi" : "static/icons/icon_72.png",
+                    "xhdpi" : "static/icons/icon_96.png",
+                    "xxhdpi" : "static/icons/icon_144.png",
+                    "xxxhdpi" : "static/icons/icon_192.png"
+                },
+                "ios" : {
+                    "appstore" : "static/icons/icon_1024.png",
+                    "iphone" : {
+                        "app@2x" : "static/icons/icon_120.png",
+                        "app@3x" : "static/icons/icon_180.png"
+                    },
+                    "ipad" : {
+                        "app" : "static/icons/icon_72.png",
+                        "app@2x" : "static/icons/icon_152.png",
+                        "proapp@2x" : "static/icons/icon_167.png"
+                    }
+                }
+            }
         }
     },
     "app-harmony" : {
         "distribute" : {
-            "bundleName" : "com.movefit.app"
+            "bundleName" : "com.movefit.app",
+            "icons" : {
+                "foreground" : "harmony-configs/AppScope/resources/base/media/foreground.png",
+                "background" : "harmony-configs/AppScope/resources/base/media/background.png"
+            }
         }
     },
     "h5" : {
-        "title" : "Move"
+        "title" : "MoveFit · 个人硬核健身",
+        "devServer" : {
+            "port" : 5173
+        }
     }
 }

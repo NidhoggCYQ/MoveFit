@@ -1,0 +1,76 @@
+import {
+  RequestReminderPermission,
+  ScheduleRestReminder,
+  CancelRestReminder,
+  TriggerNativeVibrate,
+  ReminderPermissionResult,
+  ScheduleReminderResult,
+  ReminderPermissionOptions,
+  ScheduleReminderOptions,
+  CancelReminderOptions,
+  NativeVibrateOptions,
+} from '../interface.uts'
+
+let webTimer: any = null
+
+export const requestReminderPermission: RequestReminderPermission = function (options?: ReminderPermissionOptions) {
+  try {
+    const N = (globalThis as any).Notification
+    if (!N) {
+      const res: ReminderPermissionResult = { enabled: false, message: '当前浏览器不支持系统通知' }
+      options?.success?.(res)
+      return
+    }
+    if (N.permission === 'granted') {
+      const res: ReminderPermissionResult = { enabled: true, message: '浏览器通知已开启' }
+      options?.success?.(res)
+      return
+    }
+    N.requestPermission().then((perm: string) => {
+      const res: ReminderPermissionResult = { enabled: perm === 'granted', message: perm === 'granted' ? '浏览器通知已开启' : '未授权通知' }
+      options?.success?.(res)
+    })
+  } catch (e) {
+    options?.fail?.(e)
+  }
+}
+
+export const scheduleRestReminder: ScheduleRestReminder = function (options: ScheduleReminderOptions) {
+  if (webTimer) {
+    clearTimeout(webTimer)
+    webTimer = null
+  }
+  const ms = Math.max(1000, Math.round((options.seconds || 1) * 1000))
+  webTimer = setTimeout(() => {
+    try {
+      const N = (globalThis as any).Notification
+      if (N && N.permission === 'granted') {
+        new N(options.title || 'MoveFit · 休息结束', {
+          body: options.content || '时间到了，该继续下一组训练了！',
+        })
+      }
+    } catch (_e) {}
+  }, ms)
+  const res: ScheduleReminderResult = { reminderId: 1 }
+  options.success?.(res)
+}
+
+export const cancelRestReminder: CancelRestReminder = function (options?: CancelReminderOptions) {
+  if (webTimer) {
+    clearTimeout(webTimer)
+    webTimer = null
+  }
+  options?.success?.()
+}
+
+export const triggerNativeVibrate: TriggerNativeVibrate = function (options?: NativeVibrateOptions) {
+  try {
+    const nav = (globalThis as any).navigator
+    if (nav && typeof nav.vibrate === 'function') {
+      nav.vibrate(options?.duration || 300)
+    }
+    options?.success?.()
+  } catch (e) {
+    options?.fail?.(e)
+  }
+}

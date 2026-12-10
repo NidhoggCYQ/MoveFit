@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MoveFit" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/obsidian_bg</item>
+        <item name="android:statusBarColor">@color/obsidian_bg</item>
+        <item name="android:navigationBarColor">@color/obsidian_bg</item>
+        <item name="android:colorBackground">@color/obsidian_bg</item>
+        <item name="colorPrimary">@color/champagne_gold</item>
+        <item name="colorPrimaryDark">@color/obsidian_bg</item>
+        <item name="colorAccent">@color/champagne_gold</item>
+    </style>
+</resources>

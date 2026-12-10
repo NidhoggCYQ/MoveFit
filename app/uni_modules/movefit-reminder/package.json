@@ -1,0 +1,38 @@
+{
+  "id": "movefit-reminder",
+  "displayName": "MoveFit 后台倒计时弹窗与原生震动插件",
+  "version": "1.0.0",
+  "description": "基于 HarmonyOS reminderAgentManager 实现锁屏闹钟式弹窗、切后台悬浮横幅提醒与原生 alarm 级震动",
+  "keywords": ["movefit", "reminder", "harmonyos", "vibrate"],
+  "engines": {
+    "HBuilderX": "^4.0",
+    "uni-app": "^3.1.0",
+    "uni-app-x": "^4.0"
+  },
+  "dcloudext": {
+    "type": "uts"
+  },
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": [],
+    "platforms": {
+      "client": {
+        "uni-app": {
+          "vue": {
+            "vue3": "√"
+          },
+          "web": {
+            "safari": "√",
+            "chrome": "√"
+          },
+          "app": {
+            "vue": "√",
+            "harmony": "√",
+            "android": "√",
+            "ios": "√"
+          }
+        }
+      }
+    }
+  }
+}

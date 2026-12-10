@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "movefit",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // 自部署时请将下方 pattern 替换为你的自定义域名，或直接删除整个 routes 字段以使用免费 *.workers.dev 地址
+  "routes": [
+    {
+      "pattern": "movefit.cyqapp.top",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist-assets",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REST_TIMERS",
+        "class_name": "RestTimerDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RestTimerDO"]
+    }
+  ],
+  "vars": {
+    "VAPID_SUBJECT": "mailto:movefit@example.com"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  }
+}

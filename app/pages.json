@@ -1,16 +1,116 @@
 {
     "pages" : [
         {
+            "path" : "pages/home/index",
+            "style" : {
+                "navigationBarTitleText" : "MoveFit"
+            }
+        },
+        {
+            "path" : "pages/exercise/index",
+            "style" : {
+                "navigationBarTitleText" : "动作库"
+            }
+        },
+        {
+            "path" : "pages/history/index",
+            "style" : {
+                "navigationBarTitleText" : "训练历史"
+            }
+        },
+        {
+            "path" : "pages/stats/index",
+            "style" : {
+                "navigationBarTitleText" : "训练统计"
+            }
+        },
+        {
+            "path" : "pages/mine/index",
+            "style" : {
+                "navigationBarTitleText" : "我的"
+            }
+        },
+        {
+            "path" : "pages/exercise/detail",
+            "style" : {
+                "navigationBarTitleText" : "动作详情"
+            }
+        },
+        {
+            "path" : "pages/exercise/edit",
+            "style" : {
+                "navigationBarTitleText" : "新增自定义动作"
+            }
+        },
+        {
+            "path" : "pages/exercise/picker",
+            "style" : {
+                "navigationBarTitleText" : "选择动作"
+            }
+        },
+        {
+            "path" : "pages/plan/edit",
+            "style" : {
+                "navigationBarTitleText" : "编辑训练计划"
+            }
+        },
+        {
+            "path" : "pages/workout/active",
+            "style" : {
+                "navigationBarTitleText" : "训练中"
+            }
+        },
+        {
             "path" : "pages/index/index",
             "style" : {
-                "navigationBarTitleText" : "Move"
+                "navigationBarTitleText" : "MoveFit · M1 真机验证"
             }
         }
     ],
+    "tabBar" : {
+        "color" : "#787368",
+        "selectedColor" : "#F3D97E",
+        "backgroundColor" : "#0D1119",
+        "borderStyle" : "black",
+        "list" : [
+            {
+                "pagePath" : "pages/home/index",
+                "text" : "训练",
+                "iconPath" : "static/tabbar/home.png",
+                "selectedIconPath" : "static/tabbar/home_active.png"
+            },
+            {
+                "pagePath" : "pages/exercise/index",
+                "text" : "动作",
+                "iconPath" : "static/tabbar/exercise.png",
+                "selectedIconPath" : "static/tabbar/exercise_active.png"
+            },
+            {
+                "pagePath" : "pages/history/index",
+                "text" : "历史",
+                "iconPath" : "static/tabbar/history.png",
+                "selectedIconPath" : "static/tabbar/history_active.png"
+            },
+            {
+                "pagePath" : "pages/stats/index",
+                "text" : "统计",
+                "iconPath" : "static/tabbar/stats.png",
+                "selectedIconPath" : "static/tabbar/stats_active.png"
+            },
+            {
+                "pagePath" : "pages/mine/index",
+                "text" : "我的",
+                "iconPath" : "static/tabbar/mine.png",
+                "selectedIconPath" : "static/tabbar/mine_active.png"
+            }
+        ]
+    },
     "globalStyle" : {
-        "navigationBarTextStyle" : "black",
-        "navigationBarTitleText" : "Move",
-        "navigationBarBackgroundColor" : "#F5F7FA",
-        "backgroundColor" : "#F5F7FA"
+        "navigationBarTextStyle" : "white",
+        "navigationBarTitleText" : "MoveFit",
+        "navigationBarBackgroundColor" : "#07090D",
+        "backgroundColor" : "#07090D",
+        "backgroundColorTop" : "#07090D",
+        "backgroundColorBottom" : "#07090D"
     }
 }
