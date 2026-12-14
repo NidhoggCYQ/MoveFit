@@ -1,30 +1,94 @@
 import { common } from '@kit.AbilityKit'
-import { reminderAgentManager } from '@kit.BackgroundTasksKit'
+import { backgroundTaskManager, reminderAgentManager } from '@kit.BackgroundTasksKit'
 import { notificationManager } from '@kit.NotificationKit'
 import { vibrator } from '@kit.SensorServiceKit'
+import { fileIo } from '@kit.CoreFileKit'
+import { util } from '@kit.ArkTS'
 import { getAbilityContext } from '@dcloudio/uni-runtime'
 import {
   RequestReminderPermission,
   ScheduleRestReminder,
   CancelRestReminder,
   TriggerNativeVibrate,
+  OpenNotificationSettings,
+  ReadFileAsBase64,
   ReminderPermissionResult,
   ScheduleReminderResult,
+  ReadFileBase64Result,
   ReminderPermissionOptions,
   ScheduleReminderOptions,
   CancelReminderOptions,
   NativeVibrateOptions,
+  OpenSettingsOptions,
+  ReadFileBase64Options,
 } from '../interface.uts'
 
 let lastReminderId: number = -1
+let suspendDelayId: number = -1
+let bgTimerHandle: number = -1
+let pulseHandle1: number = -1
+let pulseHandle2: number = -1
+
+function clearNativeBackgroundTimer(): void {
+  if (bgTimerHandle >= 0) {
+    try { clearTimeout(bgTimerHandle) } catch (_e) {}
+    bgTimerHandle = -1
+  }
+  if (pulseHandle1 >= 0) {
+    try { clearTimeout(pulseHandle1) } catch (_e) {}
+    pulseHandle1 = -1
+  }
+  if (pulseHandle2 >= 0) {
+    try { clearTimeout(pulseHandle2) } catch (_e) {}
+    pulseHandle2 = -1
+  }
+  if (suspendDelayId >= 0) {
+    try { backgroundTaskManager.cancelSuspendDelay(suspendDelayId) } catch (_e) {}
+    suspendDelayId = -1
+  }
+}
+
+function vibrateOnceAlarm(duration: number): void {
+  try {
+    const effect: vibrator.VibrateTime = {
+      type: 'time',
+      duration: Math.max(40, Math.min(2000, Math.round(duration))),
+    }
+    const attr: vibrator.VibrateAttribute = {
+      id: 0,
+      usage: 'alarm',
+    }
+    vibrator.startVibration(effect, attr).catch(() => {})
+  } catch (_e) {}
+}
+
+function fireTripleSilentVibrate(): void {
+  vibrateOnceAlarm(440)
+  pulseHandle1 = setTimeout(() => {
+    vibrateOnceAlarm(440)
+  }, 620) as number
+  pulseHandle2 = setTimeout(() => {
+    vibrateOnceAlarm(580)
+  }, 1240) as number
+}
+
+async function ensureSlotsReady(): Promise<void> {
+  try {
+    await notificationManager.addSlot(notificationManager.SlotType.SOCIAL_COMMUNICATION)
+  } catch (_e) {}
+  try {
+    const slot: notificationManager.NotificationSlot = {
+      notificationType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
+    }
+    await reminderAgentManager.addNotificationSlot(slot)
+  } catch (_e) {}
+}
 
 async function ensureNotificationEnabled(): Promise<boolean> {
   try {
     const enabled: boolean = await notificationManager.isNotificationEnabled()
     if (enabled) {
-      try {
-        await notificationManager.addSlot(notificationManager.SlotType.SOCIAL_COMMUNICATION)
-      } catch (_e) {}
+      await ensureSlotsReady()
       return true
     }
     const ctx = getAbilityContext() as common.UIAbilityContext
@@ -32,9 +96,7 @@ async function ensureNotificationEnabled(): Promise<boolean> {
       await notificationManager.requestEnableNotification(ctx)
       const after: boolean = await notificationManager.isNotificationEnabled()
       if (after) {
-        try {
-          await notificationManager.addSlot(notificationManager.SlotType.SOCIAL_COMMUNICATION)
-        } catch (_e) {}
+        await ensureSlotsReady()
       }
       return after
     }
@@ -48,7 +110,9 @@ export const requestReminderPermission: RequestReminderPermission = function (op
   ensureNotificationEnabled().then((enabled: boolean) => {
     const res: ReminderPermissionResult = {
       enabled: enabled,
-      message: enabled ? '已授权系统后台倒计时弹窗与横幅通知' : '未开启通知权限，请在系统设置中允许 MoveFit 通知与横幅',
+      message: enabled
+        ? '已开启系统后台纯震动弹窗（请确保系统通知里打开了横幅与锁屏通知）'
+        : '未开启通知权限，请点击下方打开系统通知设置允许 MoveFit 通知与横幅',
     }
     options?.success?.(res)
   }).catch((err: any) => {
@@ -56,32 +120,84 @@ export const requestReminderPermission: RequestReminderPermission = function (op
   })
 }
 
+export const openNotificationSettings: OpenNotificationSettings = function (options?: OpenSettingsOptions) {
+  try {
+    const ctx = getAbilityContext() as common.UIAbilityContext
+    if (!ctx) {
+      options?.fail?.(new Error('无法获取 AbilityContext'))
+      return
+    }
+    notificationManager.openNotificationSettings(ctx).then(() => {
+      options?.success?.()
+    }).catch((err: any) => {
+      options?.fail?.(err)
+    })
+  } catch (err) {
+    options?.fail?.(err)
+  }
+}
+
+/**
+ * 鸿蒙双保险纯震动后台倒计时提醒（零响铃声 + 穿透锁屏与刷抖音）：
+ * 1) reminderAgentManager.publishReminder 挂系统代理倒计时，绑定 rawfile/silence.wav 实现纯静音无声铃，负责锁屏/强杀兜底弹出横幅；
+ * 2) 同步申请 backgroundTaskManager.requestSuspendDelay 短时后台保活（最长 180s，完全覆盖 60~180s 组间休息），
+ *    在锁屏或刷抖音切后台期间保持进程存活，倒计时准点立刻触发三段 alarm 级硬件强震 + 高优横幅通知！
+ */
 export const scheduleRestReminder: ScheduleRestReminder = function (options: ScheduleReminderOptions) {
   const sec: number = Math.max(1, Math.round(options.seconds || 1))
+  const titleText: string = options.title || 'MoveFit · 组间休息结束'
+  const contentText: string = options.content || '时间到了，该继续下一组训练了！'
+
   const run = async (): Promise<number> => {
+    clearNativeBackgroundTimer()
     if (lastReminderId >= 0) {
-      try {
-        await reminderAgentManager.cancelReminder(lastReminderId)
-      } catch (_e) {}
+      try { await reminderAgentManager.cancelReminder(lastReminderId) } catch (_e) {}
       lastReminderId = -1
     } else {
-      try {
-        await reminderAgentManager.cancelAllReminders()
-      } catch (_e) {}
+      try { await reminderAgentManager.cancelAllReminders() } catch (_e) {}
     }
 
     const enabled: boolean = await ensureNotificationEnabled()
     if (!enabled) {
-      throw new Error('通知权限未开启，无法发布后台倒计时提醒')
+      throw new Error('通知权限未开启，无法发布后台纯震动提醒')
     }
 
+    // 保险 1：申请短时任务保活（<= 175 秒最稳），准点原生三段纯强震 + 发布高优静默横幅
+    if (sec <= 175) {
+      try {
+        const delayInfo = backgroundTaskManager.requestSuspendDelay('MoveFit rest countdown', () => {
+          if (suspendDelayId >= 0) {
+            try { backgroundTaskManager.cancelSuspendDelay(suspendDelayId) } catch (_e) {}
+            suspendDelayId = -1
+          }
+        })
+        suspendDelayId = delayInfo.requestId
+      } catch (_e) {
+        suspendDelayId = -1
+      }
+
+      bgTimerHandle = setTimeout(() => {
+        bgTimerHandle = -1
+        fireTripleSilentVibrate()
+        // 清理短时保活配额，省电不挂后台
+        setTimeout(() => {
+          if (suspendDelayId >= 0) {
+            try { backgroundTaskManager.cancelSuspendDelay(suspendDelayId) } catch (_e) {}
+            suspendDelayId = -1
+          }
+        }, 2000)
+      }, sec * 1000) as number
+    }
+
+    // 保险 2：系统后台代理倒计时（绑定纯静音音频 silence.wav，绝不发出响铃声，锁屏/切后台均弹系统横幅）
     const timerReq: reminderAgentManager.ReminderRequestTimer = {
       reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
       triggerTimeInSeconds: sec,
-      title: options.title || 'MoveFit · 休息结束',
-      content: options.content || '时间到了，该继续下一组训练了！',
+      title: titleText,
+      content: contentText,
       expiredContent: '组间休息已结束，点击回到 MoveFit 继续开练',
-      ringDuration: 6,
+      customRingUri: 'silence.wav',
+      ringDuration: 2,
       notificationId: 9001,
       slotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
       tapDismissed: true,
@@ -95,14 +211,38 @@ export const scheduleRestReminder: ScheduleRestReminder = function (options: Sch
         pkgName: 'com.movefit.app',
         abilityName: 'EntryAbility',
       },
-      maxScreenWantAgent: {
-        pkgName: 'com.movefit.app',
-        abilityName: 'EntryAbility',
-      },
     }
 
-    const reminderId: number = await reminderAgentManager.publishReminder(timerReq)
-    lastReminderId = reminderId
+    let reminderId: number = 1
+    try {
+      reminderId = await reminderAgentManager.publishReminder(timerReq)
+      lastReminderId = reminderId
+    } catch (_err) {
+      // 若设备限制 customRingUri 或部分参数，降级用 ringDuration=0（静音不响铃）重试一次
+      const fallbackReq: reminderAgentManager.ReminderRequestTimer = {
+        reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+        triggerTimeInSeconds: sec,
+        title: titleText,
+        content: contentText,
+        expiredContent: '组间休息已结束，点击回到 MoveFit 继续开练',
+        ringDuration: 0,
+        notificationId: 9001,
+        slotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
+        tapDismissed: true,
+        actionButton: [
+          {
+            title: '继续训练',
+            type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE,
+          },
+        ],
+        wantAgent: {
+          pkgName: 'com.movefit.app',
+          abilityName: 'EntryAbility',
+        },
+      }
+      reminderId = await reminderAgentManager.publishReminder(fallbackReq)
+      lastReminderId = reminderId
+    }
     return reminderId
   }
 
@@ -117,14 +257,12 @@ export const scheduleRestReminder: ScheduleRestReminder = function (options: Sch
 export const cancelRestReminder: CancelRestReminder = function (options?: CancelReminderOptions) {
   const targetId: number = (options && typeof options.reminderId === 'number') ? options.reminderId : lastReminderId
   const run = async (): Promise<void> => {
+    clearNativeBackgroundTimer()
     if (targetId >= 0) {
-      try {
-        await reminderAgentManager.cancelReminder(targetId)
-      } catch (_e) {}
+      try { await reminderAgentManager.cancelReminder(targetId) } catch (_e) {}
     }
-    try {
-      await reminderAgentManager.cancelAllReminders()
-    } catch (_e) {}
+    try { await reminderAgentManager.cancelAllReminders() } catch (_e) {}
+    try { await notificationManager.cancel(9001) } catch (_e) {}
     lastReminderId = -1
   }
   run().then(() => {
@@ -152,5 +290,27 @@ export const triggerNativeVibrate: TriggerNativeVibrate = function (options?: Na
     })
   } catch (err) {
     options?.fail?.(err)
+  }
+}
+
+export const readFileAsBase64: ReadFileAsBase64 = function (options: ReadFileBase64Options) {
+  try {
+    const rawPath: string = String(options.filePath || '')
+    const file = fileIo.openSync(rawPath, fileIo.OpenMode.READ_ONLY)
+    try {
+      const stat = fileIo.statSync(file.fd)
+      const size = Math.min(stat.size, 8 * 1024 * 1024)
+      const buf = new ArrayBuffer(size)
+      const readLen = fileIo.readSync(file.fd, buf)
+      const bytes = new Uint8Array(buf, 0, readLen)
+      const helper = new util.Base64Helper()
+      const b64: string = helper.encodeToStringSync(bytes)
+      const res: ReadFileBase64Result = { base64: b64 }
+      options.success?.(res)
+    } finally {
+      fileIo.closeSync(file.fd)
+    }
+  } catch (err) {
+    options.fail?.(err)
   }
 }

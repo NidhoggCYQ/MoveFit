@@ -3,8 +3,8 @@
 // 2) 点击系统通知直接回到 MoveFit 训练中页面
 // 3) 智能按需缓存静态资源与 510 份 3D 动态 WebP，打开过一次后断网也能秒开
 
-const MEDIA_CACHE = 'movefit-media-v3'
-const SHELL_CACHE = 'movefit-shell-v3'
+const MEDIA_CACHE = 'movefit-media-v4'
+const SHELL_CACHE = 'movefit-shell-v4'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -39,10 +39,11 @@ self.addEventListener('fetch', (event) => {
   // 推送与后端 API 永远直连网络
   if (url.pathname.startsWith('/api/')) return
 
-  // 3D 动图、缩略图、图标：优先读本地缓存，未命中则下载并写入缓存
+  // 3D 动图、缩略图、3D 肌肉网格、图标：优先读本地缓存，未命中则下载并写入缓存
   if (
     url.pathname.startsWith('/static/anims/') ||
     url.pathname.startsWith('/static/thumbs/') ||
+    url.pathname.startsWith('/static/muscle3d/') ||
     url.pathname.startsWith('/static/icons/') ||
     url.pathname.startsWith('/static/tabbar/') ||
     url.pathname === '/static/logo.png'

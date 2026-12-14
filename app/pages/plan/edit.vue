@@ -22,12 +22,12 @@
             <!-- 动作清单 -->
             <view class="sec-head">
                 <text class="sec-title">已安排动作（{{ plan.items.length }}）</text>
-                <text class="sec-add" @click="pickExercise">+ 从 891 动作库挑选</text>
+                <text class="sec-add" @click="pickExercise">+ 从 1002 动作库挑选</text>
             </view>
 
             <view v-if="plan.items.length === 0" class="empty-card">
                 <text class="empty-txt">当前还没有安排动作</text>
-                <button class="btn-outline" @click="pickExercise">+ 去 891 动作库选动作</button>
+                <button class="btn-outline" @click="pickExercise">+ 去 1002 动作库选动作</button>
             </view>
 
             <view v-for="(item, idx) in plan.items" :key="item.exerciseId + '_' + idx" class="item-card">

@@ -5,7 +5,7 @@
             <input
                 v-model="keyword"
                 class="search-input"
-                placeholder="搜 891 动作（中文或拼音如 pbj / ppj / glwt）"
+                placeholder="搜 1002 动作、俗称或拼音（如 hdjjx / fjl / glwt）"
                 placeholder-style="color:#787368"
             />
             <scroll-view scroll-x class="eq-scroll" :show-scrollbar="false">

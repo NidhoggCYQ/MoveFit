@@ -3,12 +3,16 @@ import {
   ScheduleRestReminder,
   CancelRestReminder,
   TriggerNativeVibrate,
+  OpenNotificationSettings,
+  ReadFileAsBase64,
   ReminderPermissionResult,
   ScheduleReminderResult,
   ReminderPermissionOptions,
   ScheduleReminderOptions,
   CancelReminderOptions,
   NativeVibrateOptions,
+  OpenSettingsOptions,
+  ReadFileBase64Options,
 } from '../interface.uts'
 
 let webTimer: any = null
@@ -47,7 +51,8 @@ export const scheduleRestReminder: ScheduleRestReminder = function (options: Sch
       if (N && N.permission === 'granted') {
         new N(options.title || 'MoveFit · 休息结束', {
           body: options.content || '时间到了，该继续下一组训练了！',
-        })
+          vibrate: [420, 180, 420, 180, 560],
+        } as any)
       }
     } catch (_e) {}
   }, ms)
@@ -73,4 +78,12 @@ export const triggerNativeVibrate: TriggerNativeVibrate = function (options?: Na
   } catch (e) {
     options?.fail?.(e)
   }
+}
+
+export const openNotificationSettings: OpenNotificationSettings = function (options?: OpenSettingsOptions) {
+  options?.success?.()
+}
+
+export const readFileAsBase64: ReadFileAsBase64 = function (options: ReadFileBase64Options) {
+  options.fail?.(new Error('Web 端请直接通过 FileReader/Canvas 编码'))
 }

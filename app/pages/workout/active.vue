@@ -173,7 +173,7 @@
 
                 <!-- 训练中临时加动作 / 放弃训练 -->
                 <view class="bottom-actions">
-                    <button class="btn-add-ex" @click="addExerciseMidway">+ 临时增加动作（891 全量库）</button>
+                    <button class="btn-add-ex" @click="addExerciseMidway">+ 临时增加动作（1002 全量库）</button>
                     <text class="btn-discard" @click="confirmDiscard">放弃本次训练</text>
                 </view>
             </view>
@@ -193,7 +193,7 @@
                     :class="{ granted: bgReminderReady }"
                     @click="ensureReminderAuth"
                 >
-                    <text class="bg-status-txt">{{ bgReminderReady ? '🔔 锁屏/后台弹窗已就绪' : '⚠ 点此开启后台弹窗提醒' }}</text>
+                    <text class="bg-status-txt">{{ bgReminderReady ? '📳 锁屏/后台纯震弹窗已就绪' : '⚠ 点此开启后台纯震弹窗' }}</text>
                 </view>
             </view>
             <view class="rest-row">
@@ -298,6 +298,8 @@ import {
     saveActiveWorkout,
     discardActiveWorkout,
     finishActiveWorkout,
+    checkAndAutoFinishWorkout,
+    consumeAutoFinishNotice,
     formatDuration,
     displayWeight,
     toKg,
@@ -377,6 +379,7 @@ const summarySvgBack = computed(() => {
     return buildMuscleSvgDataUri('BACK', summaryData.value.muscleIntensity || {}, true)
 })
 
+let autoCheckTick = 0
 function ensureTicker() {
     if (ticker) return
     ticker = setInterval(() => {
@@ -386,12 +389,35 @@ function ensureTicker() {
             if (left <= 0) {
                 restActive.value = false
                 restRemaining.value = 0
-                // 前台已准点归零，撤回同次系统后台代理提醒避免重复弹窗，同时触发原生 alarm 强震与前台金光弹窗
+                // 前台已准点归零，撤回同次系统后台代理提醒避免重复弹窗，同时触发纯震动与前台金光弹窗
                 cancelBackgroundRestReminder()
                 triggerRestEndFeedback(settings.value.vibrateOnRestEnd !== false)
                 restDoneAlert.value = { visible: true, exName: restExerciseName.value }
             } else {
                 restRemaining.value = left
+            }
+        }
+        // 每 15 秒检测一次防忘点完成超时自动结束
+        autoCheckTick++
+        if (autoCheckTick >= 50 && session.value && !summaryData.value) {
+            autoCheckTick = 0
+            const autoRes = checkAndAutoFinishWorkout()
+            if (autoRes.triggered) {
+                restActive.value = false
+                cancelBackgroundRestReminder()
+                if (autoRes.discarded) {
+                    const notice = consumeAutoFinishNotice()
+                    uni.showModal({
+                        title: '超时未打组，已自动结束',
+                        content: notice?.message || '本次训练长时间无操作且未完成组数，已自动关闭。',
+                        showCancel: false,
+                        success: () => uni.switchTab({ url: '/pages/home/index' }),
+                    })
+                } else if (autoRes.session) {
+                    consumeAutoFinishNotice()
+                    summaryData.value = autoRes.session
+                    uni.showToast({ title: '超时无操作，已自动校准结算', icon: 'none', duration: 2600 })
+                }
             }
         }
     }, 300)
@@ -411,6 +437,7 @@ async function ensureReminderAuth() {
     })
 }
 
+let reminderWarnedOnce = false
 async function startRest(sec, exName = '') {
     const s = Math.max(15, Number(sec) || 90)
     restDoneAlert.value = { visible: false, exName: '' }
@@ -419,7 +446,22 @@ async function startRest(sec, exName = '') {
     restRemaining.value = s
     restExerciseName.value = exName
     restActive.value = true
-    const res = await scheduleBackgroundRestReminder(s, exName)
+    persist()
+    let res = await scheduleBackgroundRestReminder(s, exName)
+    if (!res?.ok) {
+        // 首次预约若因未授权失败，主动发起一次系统通知/推送授权后再重约，防止静默失效！
+        const perm = await requestBackgroundReminderPermission()
+        if (perm?.enabled) {
+            res = await scheduleBackgroundRestReminder(s, exName)
+        } else if (!reminderWarnedOnce) {
+            reminderWarnedOnce = true
+            uni.showToast({
+                title: perm?.message || '请开启通知与横幅权限，锁屏/刷抖音才能震动弹窗',
+                icon: 'none',
+                duration: 3000,
+            })
+        }
+    }
     bgReminderReady.value = Boolean(res?.ok)
 }
 
@@ -429,6 +471,7 @@ async function adjustRest(delta) {
     restEndTs.value = Date.now() + nextLeft * 1000
     restRemaining.value = nextLeft
     if (nextLeft > restTotalSec.value) restTotalSec.value = nextLeft
+    persist()
     const res = await scheduleBackgroundRestReminder(nextLeft, restExerciseName.value)
     bgReminderReady.value = Boolean(res?.ok)
 }
@@ -452,11 +495,20 @@ function launchIosClockAlarm() {
     })
 }
 
-function persist() {
-    if (session.value) saveActiveWorkout(session.value)
+function persist(markSetCompleted = false) {
+    if (session.value) saveActiveWorkout(session.value, { markActive: true, markSetCompleted })
 }
 
 onLoad(() => {
+    const autoRes = checkAndAutoFinishWorkout()
+    if (autoRes.triggered) {
+        if (autoRes.session) {
+            consumeAutoFinishNotice()
+            summaryData.value = autoRes.session
+            session.value = autoRes.session
+            return
+        }
+    }
     let act = getActiveWorkout()
     if (!act) act = startWorkoutFromPlan()
     session.value = act
@@ -466,6 +518,27 @@ onLoad(() => {
 onShow(() => {
     settings.value = storageRepo.getSettings()
     nowTs.value = Date.now()
+    if (!summaryData.value) {
+        const autoRes = checkAndAutoFinishWorkout()
+        if (autoRes.triggered) {
+            restActive.value = false
+            cancelBackgroundRestReminder()
+            if (autoRes.session) {
+                consumeAutoFinishNotice()
+                summaryData.value = autoRes.session
+                return
+            } else if (autoRes.discarded) {
+                const notice = consumeAutoFinishNotice()
+                uni.showModal({
+                    title: '超时未打组，已自动结束',
+                    content: notice?.message || '本次训练已超时自动结束。',
+                    showCancel: false,
+                    success: () => uni.switchTab({ url: '/pages/home/index' }),
+                })
+                return
+            }
+        }
+    }
     // 若手机在后台时休息倒计时已经结束，回来后自动清理残留状态并取消旧提醒
     if (restActive.value && restEndTs.value <= nowTs.value) {
         restActive.value = false
@@ -535,10 +608,10 @@ function toggleSetComplete(exIdx, sIdx) {
     const ex = session.value.exercises[exIdx]
     const st = ex.sets[sIdx]
     st.completed = !st.completed
-    persist()
+    persist(st.completed)
     if (st.completed) {
         triggerSetDoneFeedback(settings.value.vibrateOnRestEnd !== false)
-        // 有氧动作仅有一段时不强弹长休息，力量/多段动作自动启动组间倒计时与后台闹钟代理
+        // 有氧动作仅有一段时不强弹长休息，力量/多段动作自动启动组间倒计时与后台纯震代理
         if (ex.metricType !== 'time' || ex.sets.length > 1) {
             startRest(ex.restSec || settings.value.defaultRestSec || 90, ex.name)
         }

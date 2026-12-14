@@ -32,7 +32,24 @@ export type NativeVibrateOptions = {
   fail?: (err: any) => void
 }
 
+export type OpenSettingsOptions = {
+  success?: () => void
+  fail?: (err: any) => void
+}
+
+export type ReadFileBase64Result = {
+  base64: string
+}
+
+export type ReadFileBase64Options = {
+  filePath: string
+  success?: (res: ReadFileBase64Result) => void
+  fail?: (err: any) => void
+}
+
 export type RequestReminderPermission = (options?: ReminderPermissionOptions) => void
 export type ScheduleRestReminder = (options: ScheduleReminderOptions) => void
 export type CancelRestReminder = (options?: CancelReminderOptions) => void
 export type TriggerNativeVibrate = (options?: NativeVibrateOptions) => void
+export type OpenNotificationSettings = (options?: OpenSettingsOptions) => void
+export type ReadFileAsBase64 = (options: ReadFileBase64Options) => void

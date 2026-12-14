@@ -2,8 +2,8 @@
     "name" : "MoveFit",
     "appid" : "",
     "description" : "MoveFit 旗舰黑金跨平台健身训练与全量 3D 动作指导应用",
-    "versionName" : "0.3.0",
-    "versionCode" : 30,
+    "versionName" : "0.4.0",
+    "versionCode" : 40,
     "transformPx" : false,
     "vueVersion" : "3",
     "locale" : "zh-Hans",
@@ -60,7 +60,7 @@
         }
     },
     "h5" : {
-        "title" : "MoveFit · 个人硬核健身",
+        "title" : "MoveFit · 旗舰黑金健身",
         "devServer" : {
             "port" : 5173
         }

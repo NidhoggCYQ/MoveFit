@@ -9,11 +9,19 @@ class RestAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val wakeLock = try {
-            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MoveFit:RestAlarmWakeLock")?.apply {
-                acquire(6000L)
-            }
+            @Suppress("DEPRECATION")
+            pm?.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                "MoveFit:RestAlarmScreenWake"
+            )?.apply { acquire(5000L) }
         } catch (_: Throwable) {
-            null
+            try {
+                pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MoveFit:RestAlarmWakeLock")?.apply {
+                    acquire(5000L)
+                }
+            } catch (_: Throwable) {
+                null
+            }
         }
 
         try {

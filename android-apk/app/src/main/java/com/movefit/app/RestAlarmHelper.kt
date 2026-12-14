@@ -9,16 +9,19 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.media.AudioAttributes
-import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 
 object RestAlarmHelper {
-    const val CHANNEL_ID = "movefit_rest_alarm_v1"
+    private const val LEGACY_CHANNEL_ID = "movefit_rest_alarm_v1"
+    // 全新纯震动静音渠道 ID（Android 8+ 同名通道声音锁定，必须升级 ID 才能彻底静音）
+    const val CHANNEL_ID = "movefit_rest_vibrate_only_v2"
     const val NOTIFICATION_ID = 3001
     private const val ALARM_REQ_CODE = 3002
     const val EXTRA_TITLE = "extra_title"
@@ -27,28 +30,92 @@ object RestAlarmHelper {
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(CHANNEL_ID) != null) return
+        // 清理旧版带响铃声的通道，避免用户困惑
+        try {
+            if (nm.getNotificationChannel(LEGACY_CHANNEL_ID) != null) {
+                nm.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+            }
+        } catch (_: Throwable) {
+        }
 
-        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val audioAttrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
+        if (nm.getNotificationChannel(CHANNEL_ID) != null) return
 
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "组间休息结束提醒",
+            "组间休息纯震动提醒（无响铃）",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "训练组间休息倒计时结束时的锁屏弹窗、横幅与强震动提醒"
+            description = "训练组间休息结束时的锁屏弹窗、刷抖音顶部横幅与三段纯强震（零响铃声）"
             enableLights(true)
             lightColor = Color.parseColor("#D4AF37")
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 420, 180, 420, 180, 560)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setSound(alarmSound, audioAttrs)
+            // 显式置空铃声：全端纯震动静音，绝不响铃！
+            setSound(null, null)
+            setBypassDnd(true)
         }
         nm.createNotificationChannel(channel)
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.canScheduleExactAlarms()
+        } else {
+            true
+        }
+    }
+
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.canUseFullScreenIntent()
+        } else {
+            true
+        }
+    }
+
+    fun openNotificationSettings(context: Context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExactAlarms(context)) {
+                val alarmIntent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(alarmIntent)
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !canUseFullScreenIntent(context)) {
+                val fsiIntent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(fsiIntent)
+                return
+            }
+            val intent = Intent().apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    action = Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+                } else {
+                    action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(fallback)
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun getVibrator(context: Context): Vibrator? {
@@ -85,7 +152,7 @@ object RestAlarmHelper {
 
     fun vibrateRestEnd(context: Context) {
         val vibrator = getVibrator(context) ?: return
-        val timings = longArrayOf(0L, 420L, 180L, 420L, 180L, 560L)
+        val timings = longArrayOf(0L, 440L, 180L, 440L, 180L, 580L)
         val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -150,16 +217,11 @@ object RestAlarmHelper {
         )
 
         return try {
-            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                alarmManager.canScheduleExactAlarms()
-            } else {
-                true
-            }
-            if (canExact) {
+            if (canScheduleExactAlarms(context)) {
                 val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showPendingIntent)
                 alarmManager.setAlarmClock(info, operation)
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
             }
             true
         } catch (_: SecurityException) {
@@ -211,7 +273,9 @@ object RestAlarmHelper {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(Color.parseColor("#D4AF37"))
             .setAutoCancel(true)
-            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_LIGHTS)
+            // 严格零响铃声：绝不设置 DEFAULT_SOUND，仅震动 + 弹窗横幅 + 锁屏全屏唤醒
+            .setSound(null)
+            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
             .setVibrate(longArrayOf(0, 420, 180, 420, 180, 560))
             .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true)

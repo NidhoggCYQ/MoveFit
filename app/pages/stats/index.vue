@@ -32,8 +32,35 @@
           </view>
         </view>
       </view>
+      <view class="heat-3d-entry" @tap="openMuscle3D">
+        <text class="heat-3d-txt">🌐 打开 360° 全身 3D 肌肉热力图（周/月实绩 &amp; 计划 + AI 短板分析） ›</text>
+      </view>
     </view>
 
+    <!-- 每日体重变化趋势卡（精确到 0.01kg） -->
+    <view class="card">
+      <view class="card-heading">
+        <text class="section-title">体重变化趋势（0.01kg）</text>
+        <text class="context-label">{{ weightSummary.count ? `共 ${weightSummary.count} 天` : '去首页记录' }}</text>
+      </view>
+      <view v-if="weightSummary.recent14.length" class="weight-stats-wrap">
+        <view class="pr-summary">
+          <view class="pr-metric"><text class="pr-value">{{ formatKg2(weightSummary.latestWeightKg) }} kg</text><text class="context-label">最新体重</text></view>
+          <view class="pr-metric"><text class="pr-value">{{ weightSummary.deltaStart !== null ? `${weightSummary.deltaStart > 0 ? '+' : ''}${weightSummary.deltaStart.toFixed(2)} kg` : '—' }}</text><text class="context-label">较首次变化</text></view>
+        </view>
+        <view class="trend">
+          <view v-for="w in weightSummary.recent14.slice().reverse().slice(0, 7)" :key="w.date" class="trend-row">
+            <text class="point-date">{{ w.date.slice(5).replace('-', '/') }}</text>
+            <view class="track trend-track"><view class="fill trend-fill" :style="{ width: `${weightBarPct(w.weightKg)}%` }" /></view>
+            <text class="point-value">{{ w.weightKg.toFixed(2) }} kg</text>
+          </view>
+        </view>
+      </view>
+      <view v-else class="empty">
+        <text class="empty-title">还没有体重记录</text>
+        <text class="context-label">在首页「每日体重」录入当日称重，即可自动生成减脂/增重趋势。</text>
+      </view>
+    </view>
     <view class="card">
       <view class="card-heading">
         <text class="section-title">近 5 周力量容量</text>
@@ -91,6 +118,7 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { BODY_PARTS, PART_COLORS, findExerciseIdByName } from '../../services/exerciseService.js'
 import { displayWeight, getExerciseStats, getMuscleHeatmapStats, getWeeklyVolumeTrend } from '../../services/workoutService.js'
+import { formatKg2, getWeightSummary } from '../../services/nutritionService.js'
 import { storageRepo } from '../../repositories/storageRepo.js'
 import { buildMuscleSvgDataUri } from '../../utils/muscleSvg.js'
 
@@ -111,6 +139,7 @@ const exerciseId = ref(coreExercises[0].id)
 const heat = ref({ totalSets: 0, totalCardioMin: 0, sessionCount: 0, partSets: {}, intensityMap: {} })
 const weeks = ref([])
 const coreStats = ref(null)
+const weightSummary = ref({ count: 0, latestWeightKg: null, deltaStart: null, recent14: [] })
 const heatImage = computed(() => buildMuscleSvgDataUri(side.value, heat.value.intensityMap, true))
 const maxWeeklyVolume = computed(() => Math.max(0, ...weeks.value.map((week) => week.volume)))
 
@@ -119,7 +148,20 @@ onShow(() => {
   heat.value = getMuscleHeatmapStats(range.value)
   weeks.value = getWeeklyVolumeTrend()
   coreStats.value = getExerciseStats(exerciseId.value)
+  weightSummary.value = getWeightSummary()
 })
+
+function openMuscle3D() {
+  uni.navigateTo({ url: `/pages/muscle3d/index?mode=${range.value === 'month' ? 'month_actual' : 'week_actual'}` })
+}
+
+function weightBarPct(kg) {
+  const arr = weightSummary.value.recent14.map((x) => x.weightKg)
+  if (!arr.length) return 50
+  const minW = Math.min(...arr) - 1
+  const maxW = Math.max(...arr) + 1
+  return Math.max(15, Math.min(100, Math.round(((kg - minW) / Math.max(0.5, maxW - minW)) * 100)))
+}
 
 function changeRange(value) {
   if (range.value === value) return
@@ -209,4 +251,6 @@ function weightLabel(kg) {
 .trend-fill { background: $mf-grad-gold-shine; }
 .empty { padding: 23rpx 0 4rpx; text-align: center; }
 .empty-title { display: block; margin-bottom: 5rpx; color: $mf-text-secondary; font-size: 25rpx; font-weight: 600; }
+.heat-3d-entry { margin-top: 18rpx; padding: 14rpx 18rpx; border-radius: $mf-radius-pill; background: $mf-grad-gold-shine; text-align: center; }
+.heat-3d-txt { font-size: 22rpx; font-weight: 800; color: $mf-text-on-gold; }
 </style>

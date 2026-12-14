@@ -11,7 +11,7 @@
 
       <view class="search">
         <view class="search-icon" />
-        <input v-model="keyword" class="search-input" placeholder="搜 891 动作或拼音（如 pbj / ppj / glwt）" placeholder-class="search-placeholder" confirm-type="search" />
+        <input v-model="keyword" class="search-input" placeholder="搜 1002 动作、俗称或拼音（如 hdjjx / fjl / gt）" placeholder-class="search-placeholder" confirm-type="search" />
         <button v-if="keyword" class="clear-button" aria-label="清空搜索" @tap="keyword = ''">×</button>
       </view>
 

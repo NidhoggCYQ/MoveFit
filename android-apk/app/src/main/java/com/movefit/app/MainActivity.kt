@@ -2,12 +2,16 @@ package com.movefit.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -33,17 +37,50 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var lastBackPressMs: Long = 0L
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cb = fileChooserCallback
+        fileChooserCallback = null
+        if (cb == null) return@registerForActivityResult
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val uris = mutableListOf<Uri>()
+            val clip = data?.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount) {
+                    clip.getItemAt(i).uri?.let { uris.add(it) }
+                }
+            } else {
+                data?.data?.let { uris.add(it) }
+            }
+            cb.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
+        } else {
+            cb.onReceiveValue(null)
+        }
+    }
 
     private val notificationPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         val enabled = granted && NotificationManagerCompat.from(this).areNotificationsEnabled()
-        val msg = if (enabled) {
-            "已授权安卓后台闹钟与锁屏弹窗提醒"
-        } else {
-            "未开启通知权限，请在系统设置中允许 MoveFit 发送通知"
-        }
+        val msg = buildPermissionMessage(enabled)
         dispatchPermResultToJs(enabled, msg)
+    }
+
+    private fun buildPermissionMessage(notifEnabled: Boolean): String {
+        if (!notifEnabled) {
+            return "未开启通知权限，请点击下方打开系统通知设置允许 MoveFit 通知与横幅"
+        }
+        val exact = RestAlarmHelper.canScheduleExactAlarms(this)
+        val fsi = RestAlarmHelper.canUseFullScreenIntent(this)
+        return when {
+            !exact -> "通知已开，但缺少「闹钟与提醒」精确权限，请点下方系统设置开启以防后台延迟"
+            !fsi -> "通知已开，但缺少「全屏通知」权限，请点下方系统设置开启以支持锁屏弹出"
+            else -> "已授权安卓纯震动锁屏弹窗与横幅提醒（无响铃声）"
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -52,7 +89,6 @@ class MainActivity : AppCompatActivity() {
 
         RestAlarmHelper.ensureNotificationChannel(this)
 
-        // 曜石黑沉浸式状态栏与导航栏，并保留系统安全区防挡住顶部标题与底部导航
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.parseColor("#07090D")
         window.navigationBarColor = Color.parseColor("#07090D")
@@ -92,7 +128,8 @@ class MainActivity : AppCompatActivity() {
                 domStorageEnabled = true
                 databaseEnabled = true
                 allowFileAccess = false
-                allowContentAccess = false
+                // 允许读取系统相册 content:// URI 以支持 AI 拍照/选图识餐
+                allowContentAccess = true
                 mediaPlaybackRequiresUserGesture = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 cacheMode = WebSettings.LOAD_DEFAULT
@@ -103,7 +140,29 @@ class MainActivity : AppCompatActivity() {
 
             addJavascriptInterface(AndroidJsBridge(), "MoveFitAndroid")
 
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = filePathCallback
+                    return try {
+                        val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                        }
+                        val chooser = Intent.createChooser(pickIntent, "选择食物照片（用于 AI 识别）")
+                        fileChooserLauncher.launch(chooser)
+                        true
+                    } catch (_: Throwable) {
+                        fileChooserCallback?.onReceiveValue(null)
+                        fileChooserCallback = null
+                        false
+                    }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,
@@ -171,7 +230,6 @@ class MainActivity : AppCompatActivity() {
                 val stream = assets.open(assetPath)
                 WebResourceResponse(guessMimeType(cleanPath), "UTF-8", stream)
             } catch (_: IOException) {
-                // SPA 兜底：若路径无扩展名则回落到 index.html
                 if (!cleanPath.contains('.')) {
                     try {
                         WebResourceResponse("text/html", "UTF-8", assets.open("web/index.html"))
@@ -223,17 +281,25 @@ class MainActivity : AppCompatActivity() {
         fun requestReminderPermission() {
             runOnUiThread {
                 if (hasNotificationPermission()) {
-                    dispatchPermResultToJs(true, "已授权安卓后台闹钟与锁屏弹窗提醒")
+                    dispatchPermResultToJs(true, buildPermissionMessage(true))
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
-                    dispatchPermResultToJs(false, "请在系统设置 → 应用通知中开启 MoveFit 通知权限")
+                    dispatchPermResultToJs(false, buildPermissionMessage(false))
                 }
             }
         }
 
         @JavascriptInterface
+        fun openNotificationSettings() {
+            runOnUiThread {
+                RestAlarmHelper.openNotificationSettings(this@MainActivity)
+            }
+        }
+
+        @JavascriptInterface
         fun scheduleRestReminder(seconds: Int, title: String, content: String): Boolean {
+            if (!hasNotificationPermission()) return false
             return RestAlarmHelper.scheduleAlarm(this@MainActivity, seconds, title, content)
         }
 

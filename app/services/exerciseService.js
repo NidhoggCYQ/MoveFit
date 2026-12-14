@@ -87,7 +87,8 @@ export function queryExercises({ bodyPart = '胸', equipment = '全部', keyword
             const py = (e.pinyin || '').toLowerCase()
             const eq = (e.equipment || '').toLowerCase()
             const bp = (e.bodyPart || '').toLowerCase()
-            return name.includes(kw) || py.includes(kw) || nameEn.includes(kw) || eq.includes(kw) || bp.includes(kw)
+            const aliases = Array.isArray(e.aliases) ? e.aliases.join(' ').toLowerCase() : ''
+            return name.includes(kw) || aliases.includes(kw) || py.includes(kw) || nameEn.includes(kw) || eq.includes(kw) || bp.includes(kw)
         })
     }
 

@@ -10,6 +10,7 @@ import {
     scheduleRestReminder as hmScheduleReminder,
     cancelRestReminder as hmCancelReminder,
     triggerNativeVibrate as hmNativeVibrate,
+    openNotificationSettings as hmOpenSettings,
 } from '@/uni_modules/movefit-reminder'
 // #endif
 
@@ -310,7 +311,7 @@ export function scheduleBackgroundRestReminder(seconds, exerciseName = '') {
                     uni.createPushMessage({
                         title,
                         content,
-                        sound: 'system',
+                        sound: 'none',
                         cover: true,
                     })
                 }
@@ -428,5 +429,38 @@ export function isWebPwaEnv() {
     // #endif
     // #ifndef H5
     return false
+    // #endif
+}
+
+// 一键打开系统通知设置（供用户核查「允许通知 + 横幅 + 锁屏通知 + 无声纯震」）
+export function openDeviceNotificationSettings() {
+    // #ifdef APP-HARMONY
+    try {
+        hmOpenSettings({
+            fail: () => {
+                uni.showModal({
+                    title: '请手动打开系统通知设置',
+                    content: '前往手机「设置 → 通知和状态栏 → MoveFit」，打开「允许通知」「横幅通知」「锁屏通知」，即可在锁屏和刷抖音时纯震弹窗。',
+                    showCancel: false,
+                })
+            },
+        })
+        return
+    } catch (_e) {}
+    // #endif
+
+    // #ifdef H5
+    const bridge = getAndroidBridge()
+    if (bridge && typeof bridge.openNotificationSettings === 'function') {
+        try {
+            bridge.openNotificationSettings()
+            return
+        } catch (_e) {}
+    }
+    uni.showModal({
+        title: 'iPhone / 浏览器纯震弹窗设置指南',
+        content: '1) 请确保已通过 Safari「分享 → 添加到主屏幕」打开 MoveFit 并允许通知；\n2) 打开 iPhone 侧边静音拨片，或到「设置 → 通知 → MoveFit」保留横幅与锁屏、关闭声音，即可纯震动弹窗（注：iOS 网页推送如强制静默会连震动一起关闭，请通过系统通知开关控制声音）。',
+        showCancel: false,
+    })
     // #endif
 }

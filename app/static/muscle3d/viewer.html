@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>MoveFit 360° 3D 肌肉热力视图</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 38%, #181E2E 0%, #0B0E17 58%, #07090D 100%);
+  color: #F7F3E9;
+  font-family: -apple-system, BlinkMacSystemFont, "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+.hud-top {
+  position: fixed; top: 10px; left: 12px; right: 12px; z-index: 10;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.hud-top.hidden { display: none; }
+.mode-bar {
+  display: flex; gap: 6px; padding: 4px;
+  background: rgba(13, 17, 25, 0.84);
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-radius: 999px; backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.mode-btn {
+  flex: 1; border: none; background: transparent; color: #A8A295;
+  font-size: 12px; font-weight: 700; padding: 7px 4px; border-radius: 999px;
+  cursor: pointer; transition: all .18s ease;
+}
+.mode-btn.active {
+  background: linear-gradient(125deg, #FBE7A1 0%, #E0B944 48%, #9C761B 100%);
+  color: #0B0D12;
+}
+.legend-strip {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 12px; border-radius: 14px;
+  background: rgba(13, 17, 25, 0.72); border: 1px solid rgba(255,255,255,0.08);
+  font-size: 11px; color: #CEC8BA;
+}
+.legend-grad {
+  display: flex; align-items: center; gap: 6px;
+}
+.grad-bar {
+  width: 74px; height: 7px; border-radius: 99px;
+  background: linear-gradient(90deg, #475061 0%, #B84237 32%, #E82D2D 68%, #FF1830 100%);
+}
+
+.pick-toast {
+  position: fixed; left: 14px; right: 14px; bottom: 72px; z-index: 12;
+  background: rgba(15, 20, 30, 0.92);
+  border: 1px solid rgba(243, 217, 126, 0.55);
+  border-radius: 16px; padding: 11px 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  display: none; align-items: center; justify-content: space-between; gap: 10px;
+}
+.pick-toast.show { display: flex; }
+.pick-name { font-size: 14px; font-weight: 800; color: #F7F3E9; }
+.pick-meta { font-size: 11px; color: #CEC8BA; margin-top: 2px; }
+.pick-badge {
+  font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+  white-space: nowrap;
+}
+.pick-badge.cold { background: rgba(120, 130, 150, 0.24); color: #B8C0CF; }
+.pick-badge.warm { background: rgba(234, 88, 12, 0.25); color: #FDBA74; }
+.pick-badge.hot { background: rgba(239, 68, 68, 0.28); color: #FCA5A5; }
+.pick-badge.peak { background: rgba(255, 24, 48, 0.34); color: #FFD1D6; border: 1px solid rgba(255, 48, 72, 0.65); }
+
+.hud-bottom {
+  position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 11;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.cam-btn {
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  background: rgba(16, 20, 30, 0.82); color: #E5DFD0;
+  font-size: 12px; font-weight: 700; padding: 7px 11px; border-radius: 999px;
+  cursor: pointer; backdrop-filter: blur(8px);
+}
+.cam-btn.on {
+  border-color: rgba(247, 224, 146, 0.85);
+  background: rgba(212, 175, 55, 0.24); color: #F7E092;
+}
+.cam-btn.ai-cta {
+  border: none;
+  background: linear-gradient(125deg, #FBE7A1 0%, #E0B944 48%, #9C761B 100%);
+  color: #0B0D12; font-weight: 800;
+}
+
+.loader {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: #07090D; color: #CEC8BA; font-size: 13px;
+}
+.spinner {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid rgba(212, 175, 55, 0.22); border-top-color: #F3D97E;
+  animation: spin .85s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.hint-pill {
+  position: fixed; top: 12px; right: 12px; z-index: 9;
+  font-size: 11px; color: #9D988C;
+  background: rgba(13, 17, 25, 0.65); padding: 4px 10px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.08); pointer-events: none;
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="hudTop" class="hud-top hidden">
+  <div class="mode-bar" id="modeBar">
+    <button class="mode-btn active" data-mode="week_actual">本周实绩</button>
+    <button class="mode-btn" data-mode="month_actual">本月实绩</button>
+    <button class="mode-btn" data-mode="week_plan">每周计划</button>
+    <button class="mode-btn" data-mode="month_plan">每月计划</button>
+  </div>
+  <div class="legend-strip">
+    <span id="summaryTxt">360° 拖动旋转 · 点击肌群查看程度</span>
+    <div class="legend-grad">
+      <span>未练</span>
+      <div class="grad-bar"></div>
+      <span style="color:#FF6B78;font-weight:700;">越练越红</span>
+    </div>
+  </div>
+</div>
+
+<div id="embedHint" class="hint-pill">360° 拖动旋转 · 双指缩放 · 点肌肉看详情</div>
+
+<div id="pickToast" class="pick-toast">
+  <div>
+    <div id="pickName" class="pick-name">胸大肌</div>
+    <div id="pickMeta" class="pick-meta">本周 0 组 / 推荐 10 组</div>
+  </div>
+  <span id="pickBadge" class="pick-badge cold">未训练</span>
+</div>
+
+<div class="hud-bottom">
+  <button class="cam-btn" id="btnFront">正面</button>
+  <button class="cam-btn" id="btnBack">背面</button>
+  <button class="cam-btn" id="btnLeft">左侧</button>
+  <button class="cam-btn" id="btnRight">右侧</button>
+  <button class="cam-btn on" id="btnSpin">自动转</button>
+</div>
+
+<div id="loader" class="loader">
+  <div class="spinner"></div>
+  <div id="loaderTxt">正在加载 360° 3D 解剖肌肉模型...</div>
+</div>
+
+<script src="./body_mesh.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById('stage');
+  const loader = document.getElementById('loader');
+  const loaderTxt = document.getElementById('loaderTxt');
+  const hudTop = document.getElementById('hudTop');
+  const embedHint = document.getElementById('embedHint');
+  const summaryTxt = document.getElementById('summaryTxt');
+  const pickToast = document.getElementById('pickToast');
+  const pickName = document.getElementById('pickName');
+  const pickMeta = document.getElementById('pickMeta');
+  const pickBadge = document.getElementById('pickBadge');
+
+  const PART_ZONES = [
+    { key: 'chest_upper', name: '上胸（锁骨部）', ids: [16] },
+    { key: 'chest_lower', name: '中下胸（胸大肌主体）', ids: [17, 18, 19] },
+    { key: 'serratus', name: '前锯肌', ids: [21] },
+    { key: 'delt_front', name: '三角肌前束', ids: [9] },
+    { key: 'delt_side', name: '三角肌中束', ids: [10] },
+    { key: 'delt_rear', name: '三角肌后束 & 肩袖', ids: [11, 12, 13, 14, 15] },
+    { key: 'traps_upper', name: '斜方肌上束', ids: [25] },
+    { key: 'traps_mid', name: '上背（中下斜方/菱形肌）', ids: [26, 27, 30, 31] },
+    { key: 'lats', name: '背阔肌 & 大圆肌', ids: [28, 29] },
+    { key: 'erectors', name: '下背 / 竖脊肌', ids: [35, 36, 37, 38, 40] },
+    { key: 'abs', name: '腹直肌（腹肌）', ids: [41] },
+    { key: 'obliques', name: '腹斜肌（人鱼线）', ids: [42, 43, 44] },
+    { key: 'biceps', name: '肱二头肌 & 肱肌', ids: [85, 86, 87, 88] },
+    { key: 'triceps', name: '肱三头肌', ids: [89, 90, 91, 92] },
+    { key: 'forearms', name: '前臂肌群', ids: [93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115] },
+    { key: 'glute_max', name: '臀大肌', ids: [48] },
+    { key: 'glute_med', name: '臀中肌（髋外展）', ids: [49, 50, 51] },
+    { key: 'quads', name: '股四头肌（大腿前侧）', ids: [47, 58, 59, 60, 61] },
+    { key: 'adductors', name: '大腿内收肌', ids: [62, 63, 64, 65, 66] },
+    { key: 'hamstrings', name: '腘绳肌（大腿后侧）', ids: [67, 68, 69, 70] },
+    { key: 'calves', name: '小腿三头肌', ids: [71, 72, 73] },
+  ];
+  const partIndexToZone = {};
+  PART_ZONES.forEach(z => z.ids.forEach(i => { partIndexToZone[i] = z; }));
+
+  // 状态
+  let heatArray = new Float32Array(120);
+  let selectedPartIdx = -1;
+  let zoneStatsMap = {};
+  let multiDatasets = null;
+  let activeMode = 'week_actual';
+  let standalone = false;
+
+  // 相机轨道参数（绕 Y 轴 360° 无限环绕）
+  let yaw = 0.25;
+  let pitch = 0.08;
+  let distance = 2.42;
+  let targetY = 0.87;
+  let targetYaw = null;
+  let targetPitch = null;
+  let velYaw = 0;
+  let velPitch = 0;
+  let autoSpin = true;
+
+  function applyDataset(ds) {
+    heatArray.fill(0);
+    zoneStatsMap = {};
+    if (!ds) return;
+    const compact = ds.compactHeat || ds.heat || {};
+    Object.keys(compact).forEach(k => {
+      const idx = Number(k);
+      if (idx >= 0 && idx < 120) heatArray[idx] = Math.max(0, Math.min(1, Number(compact[k]) || 0));
+    });
+    if (Array.isArray(ds.zones)) {
+      ds.zones.forEach(z => { zoneStatsMap[z.key] = z; });
+    }
+    if (standalone && ds.summary) {
+      summaryTxt.textContent = ds.summary;
+    }
+  }
+
+  function parseInitialHash() {
+    try {
+      const hash = location.hash || '';
+      const m = hash.match(/payload=([^&]+)/);
+      if (m && m[1]) {
+        const json = decodeURIComponent(m[1]);
+        const data = JSON.parse(json);
+        if (data.standalone) {
+          standalone = true;
+          hudTop.classList.remove('hidden');
+          embedHint.style.display = 'none';
+        }
+        if (data.datasets) {
+          multiDatasets = data.datasets;
+          activeMode = data.activeMode || 'week_actual';
+          updateModeButtons();
+          applyDataset(multiDatasets[activeMode]);
+        } else {
+          applyDataset(data);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function updateModeButtons() {
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === activeMode);
+    });
+  }
+
+  document.getElementById('modeBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('.mode-btn');
+    if (!btn || !multiDatasets) return;
+    activeMode = btn.dataset.mode;
+    updateModeButtons();
+    applyDataset(multiDatasets[activeMode]);
+    selectedPartIdx = -1;
+    pickToast.classList.remove('show');
+  });
+
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'SET_HEAT') {
+      applyDataset(msg.payload);
+      if (selectedPartIdx >= 0) showPickedZone(selectedPartIdx);
+    } else if (msg.type === 'SET_VIEW') {
+      setCameraPreset(msg.view);
+    }
+  });
+
+  function setCameraPreset(view) {
+    autoSpin = false;
+    document.getElementById('btnSpin').classList.remove('on');
+    velYaw = 0; velPitch = 0;
+    if (view === 'front') { targetYaw = 0; targetPitch = 0.05; }
+    else if (view === 'back') { targetYaw = Math.PI; targetPitch = 0.05; }
+    else if (view === 'left') { targetYaw = Math.PI * 0.5; targetPitch = 0.05; }
+    else if (view === 'right') { targetYaw = -Math.PI * 0.5; targetPitch = 0.05; }
+  }
+
+  document.getElementById('btnFront').onclick = () => setCameraPreset('front');
+  document.getElementById('btnBack').onclick = () => setCameraPreset('back');
+  document.getElementById('btnLeft').onclick = () => setCameraPreset('left');
+  document.getElementById('btnRight').onclick = () => setCameraPreset('right');
+  document.getElementById('btnSpin').onclick = () => {
+    autoSpin = !autoSpin;
+    targetYaw = null; targetPitch = null;
+    document.getElementById('btnSpin').classList.toggle('on', autoSpin);
+  };
+
+  function showPickedZone(partIdx) {
+    const z = partIndexToZone[partIdx];
+    if (!z) {
+      selectedPartIdx = -1;
+      pickToast.classList.remove('show');
+      return;
+    }
+    selectedPartIdx = partIdx;
+    const st = zoneStatsMap[z.key];
+    const h = heatArray[partIdx] || 0;
+    pickName.textContent = z.name;
+    if (st) {
+      pickMeta.textContent = `有效刺激 ${st.sets} 组 / 推荐 ${st.targetSets} 组（达成 ${st.pct}%）`;
+      pickBadge.textContent = st.levelLabel || (h > 0 ? '已练' : '未训练');
+    } else {
+      pickMeta.textContent = h > 0 ? `热力强度 ${Math.round(h * 100)}%` : '当前周期暂未练到此部位';
+      pickBadge.textContent = h >= 0.85 ? '高强拉满' : h >= 0.5 ? '充分刺激' : h > 0 ? '轻中刺激' : '未训练';
+    }
+    pickBadge.className = 'pick-badge ' + (h >= 0.85 ? 'peak' : h >= 0.55 ? 'hot' : h > 0 ? 'warm' : 'cold');
+    pickToast.classList.add('show');
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'MUSCLE_PICKED', zoneKey: z.key, zoneName: z.name, heat: h }, '*');
+      }
+    } catch (_e) {}
+  }
+
+  // 解压 Base64 Gzip 二进制网格
+  async function decodeMesh() {
+    const b64 = window.__MOVEFIT_MESH_GZ_B64__;
+    if (!b64) throw new Error('网格数据缺失');
+    const binStr = atob(b64);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('当前浏览器内核过旧，不支持 DecompressionStream');
+    }
+    const ds = new DecompressionStream('gzip');
+    const stream = new Blob([bytes]).stream().pipeThrough(ds);
+    const buf = await new Response(stream).arrayBuffer();
+    const dv = new DataView(buf);
+    const vCount = dv.getUint32(4, true);
+    const iCount = dv.getUint32(8, true);
+    const scale = dv.getFloat32(12, true);
+    let off = 16;
+    const indices = new Uint32Array(buf, off, iCount); off += iCount * 4;
+    const pos = new Int16Array(buf, off, vCount * 3); off += vCount * 3 * 2;
+    const norm = new Int8Array(buf, off, vCount * 3); off += vCount * 3;
+    const fiber = new Int8Array(buf, off, vCount * 3); off += vCount * 3;
+    const tendon = new Uint8Array(buf, off, vCount); off += vCount;
+    const partId = new Uint8Array(buf, off, vCount);
+    return { vCount, iCount, scale, indices, pos, norm, fiber, tendon, partId };
+  }
+
+  // 简易 4x4 矩阵工具
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0,
+    ]);
+  }
+  function mat4LookAt(eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1; zx /= len; zy /= len; zz /= len;
+    let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+    len = Math.hypot(xx, xy, xz) || 1; xx /= len; xy /= len; xz /= len;
+    let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx*eye[0] + xy*eye[1] + xz*eye[2]),
+      -(yx*eye[0] + yy*eye[1] + yz*eye[2]),
+      -(zx*eye[0] + zy*eye[1] + zz*eye[2]),
+      1,
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c*4 + r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
+      }
+    }
+    return out;
+  }
+
+  function compileShader(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh) || 'Shader compile error');
+    }
+    return sh;
+  }
+  function createProgram(gl, vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl, gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(p) || 'Program link error');
+    }
+    return p;
+  }
+
+  async function init() {
+    parseInitialHash();
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: false })
+      || canvas.getContext('webgl', { antialias: true, alpha: true });
+    if (!gl) {
+      loaderTxt.textContent = '当前设备不支持 WebGL 3D 渲染';
+      return;
+    }
+    const isWebGL2 = (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+    if (!isWebGL2 && !gl.getExtension('OES_element_index_uint')) {
+      loaderTxt.textContent = '当前设备不支持 32 位索引缓冲';
+      return;
+    }
+
+    const mesh = await decodeMesh();
+
+    // 主渲染着色器（未练 = 暗曜石灰无色雕像，练得越多 = 越鲜亮深红 + 真实肌纤维纹理 + 肌腱质感 + 选中描边高亮）
+    const vsMain = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      attribute vec3 aFiber;
+      attribute float aTendon;
+      attribute float aPartId;
+      uniform mat4 uMVP;
+      uniform float uScale;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec3 vFiber;
+      varying float vTendon;
+      varying float vPartId;
+      void main() {
+        vec3 wp = aPos * uScale;
+        vWorldPos = wp;
+        vNorm = normalize(aNorm);
+        vFiber = normalize(aFiber + vec3(0.0001));
+        vTendon = aTendon;
+        vPartId = aPartId;
+        gl_Position = uMVP * vec4(wp, 1.0);
+      }
+    `;
+    const fsMain = `
+      precision highp float;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec3 vFiber;
+      varying float vTendon;
+      varying float vPartId;
+      uniform vec3 uCamPos;
+      uniform float uHeat[120];
+      uniform float uSelectedPart;
+
+      float getHeat(int idx) {
+        for (int i = 0; i < 120; i++) {
+          if (i == idx) return uHeat[i];
+        }
+        return 0.0;
+      }
+
+      void main() {
+        vec3 N = normalize(vNorm);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 L1 = normalize(vec3(0.65, 0.85, 0.75));
+        vec3 L2 = normalize(vec3(-0.75, 0.35, -0.60));
+        vec3 L3 = normalize(vec3(0.0, -0.6, 0.8));
+
+        float diff1 = max(dot(N, L1), 0.0);
+        float diff2 = max(dot(N, L2), 0.0);
+        float diff3 = max(dot(N, L3), 0.0);
+        vec3 H1 = normalize(L1 + V);
+        float spec = pow(max(dot(N, H1), 0.0), 34.0);
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.7);
+
+        // 真实解剖肌纤维条纹（沿垂直于 _FIBER 方向做细微明暗纹理）
+        vec3 crossF = normalize(cross(N, vFiber) + vec3(0.0001));
+        float striation = 0.5 + 0.5 * sin(dot(vWorldPos, crossF) * 460.0);
+        float fiberShade = mix(0.90, 1.08, striation);
+
+        int pid = int(vPartId + 0.5);
+        vec3 baseCol;
+        float heat = 0.0;
+        float isSelected = 0.0;
+
+        if (pid == 0) {
+          // 头部/手掌/脚掌与关节骨架：暗曜石灰雕像质感（无色）
+          baseCol = vec3(0.22, 0.25, 0.30);
+        } else {
+          int partIdx = (pid - 1) / 2;
+          heat = getHeat(partIdx);
+          if (uSelectedPart >= 0.0 && abs(float(partIdx) - uSelectedPart) < 0.5) {
+            isSelected = 1.0;
+          }
+
+          // 未练部位：完全无红色的冷灰雕像质感；练得越多：浅砖红 -> 鲜红 -> 炽热猩红
+          vec3 coldMuscle = vec3(0.32, 0.35, 0.41) * fiberShade;
+          vec3 tendonCol = vec3(0.50, 0.53, 0.58);
+          vec3 neutralCol = mix(coldMuscle, tendonCol, vTendon * 0.72);
+
+          if (heat <= 0.01) {
+            baseCol = neutralCol;
+          } else {
+            vec3 cLow  = vec3(0.76, 0.28, 0.22); // 少量带到：淡红
+            vec3 cMid  = vec3(0.92, 0.16, 0.14); // 充分刺激：正红
+            vec3 cHigh = vec3(1.00, 0.05, 0.12); // 高强拉满：炽热深红
+            vec3 redCol = heat < 0.5
+              ? mix(cLow, cMid, heat * 2.0)
+              : mix(cMid, cHigh, (heat - 0.5) * 2.0);
+            redCol *= mix(0.86, 1.12, striation);
+            float muscleMask = 1.0 - vTendon * 0.65;
+            baseCol = mix(neutralCol, redCol, clamp(0.42 + heat * 0.58, 0.0, 1.0) * muscleMask);
+          }
+        }
+
+        // 三点影棚布光 + 暖金边沿轮廓光
+        vec3 ambient = baseCol * 0.36;
+        vec3 light = baseCol * (diff1 * 0.78 + diff2 * 0.36 + diff3 * 0.14);
+        vec3 specCol = mix(vec3(0.85, 0.88, 0.95), vec3(1.0, 0.72, 0.68), heat) * spec * (0.20 + heat * 0.24);
+        vec3 rimCol = mix(vec3(0.55, 0.62, 0.75), vec3(1.0, 0.32, 0.30), heat) * rim * (0.28 + heat * 0.38);
+
+        vec3 finalCol = ambient + light + specCol + rimCol;
+        if (heat > 0.55) {
+          finalCol += vec3(0.24, 0.02, 0.03) * (heat - 0.55);
+        }
+        if (isSelected > 0.5) {
+          finalCol = mix(finalCol, vec3(0.98, 0.86, 0.48), 0.28 + rim * 0.45);
+        }
+
+        // 柔和电影感 Tone Mapping
+        finalCol = finalCol / (finalCol + vec3(0.65)) * 1.48;
+        gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    // 精确拾取着色器（将 _PART_ID 编码到 R 通道，用于点击任意肌肉识别名称）
+    const vsPick = `
+      attribute vec3 aPos;
+      attribute float aPartId;
+      uniform mat4 uMVP;
+      uniform float uScale;
+      varying float vPartId;
+      void main() {
+        vPartId = aPartId;
+        gl_Position = uMVP * vec4(aPos * uScale, 1.0);
+      }
+    `;
+    const fsPick = `
+      precision highp float;
+      varying float vPartId;
+      void main() {
+        gl_FragColor = vec4(vPartId / 255.0, 0.0, 0.0, 1.0);
+      }
+    `;
+
+    const progMain = createProgram(gl, vsMain, fsMain);
+    const progPick = createProgram(gl, vsPick, fsPick);
+
+    function makeBuf(target, data) {
+      const b = gl.createBuffer();
+      gl.bindBuffer(target, b);
+      gl.bufferData(target, data, gl.STATIC_DRAW);
+      return b;
+    }
+    const bufPos = makeBuf(gl.ARRAY_BUFFER, mesh.pos);
+    const bufNorm = makeBuf(gl.ARRAY_BUFFER, mesh.norm);
+    const bufFiber = makeBuf(gl.ARRAY_BUFFER, mesh.fiber);
+    const bufTendon = makeBuf(gl.ARRAY_BUFFER, mesh.tendon);
+    const bufPart = makeBuf(gl.ARRAY_BUFFER, mesh.partId);
+    const bufIdx = makeBuf(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
+
+    // 拾取 FBO（1/2 分辨率够快又准）
+    let pickFbo = null, pickTex = null, pickRb = null, pickW = 0, pickH = 0;
+    function ensurePickFbo(w, h) {
+      const pw = Math.max(1, Math.floor(w / 2));
+      const ph = Math.max(1, Math.floor(h / 2));
+      if (pickFbo && pickW === pw && pickH === ph) return;
+      pickW = pw; pickH = ph;
+      if (pickFbo) { gl.deleteFramebuffer(pickFbo); gl.deleteTexture(pickTex); gl.deleteRenderbuffer(pickRb); }
+      pickFbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pickFbo);
+      pickTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, pickTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pw, ph, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pickTex, 0);
+      pickRb = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, pickRb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, pw, ph);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, pickRb);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    function bindMainAttrs(prog) {
+      const locPos = gl.getAttribLocation(prog, 'aPos');
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 3, gl.SHORT, false, 0, 0);
+
+      const locNorm = gl.getAttribLocation(prog, 'aNorm');
+      if (locNorm >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufNorm);
+        gl.enableVertexAttribArray(locNorm);
+        gl.vertexAttribPointer(locNorm, 3, gl.BYTE, true, 0, 0);
+      }
+      const locFiber = gl.getAttribLocation(prog, 'aFiber');
+      if (locFiber >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufFiber);
+        gl.enableVertexAttribArray(locFiber);
+        gl.vertexAttribPointer(locFiber, 3, gl.BYTE, true, 0, 0);
+      }
+      const locTendon = gl.getAttribLocation(prog, 'aTendon');
+      if (locTendon >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufTendon);
+        gl.enableVertexAttribArray(locTendon);
+        gl.vertexAttribPointer(locTendon, 1, gl.UNSIGNED_BYTE, true, 0, 0);
+      }
+      const locPart = gl.getAttribLocation(prog, 'aPartId');
+      if (locPart >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufPart);
+        gl.enableVertexAttribArray(locPart);
+        gl.vertexAttribPointer(locPart, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufIdx);
+    }
+
+    function computeCamera() {
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const eye = [distance * cp * sy, targetY + distance * sp, distance * cp * cy];
+      const aspect = Math.max(0.3, canvas.width / Math.max(1, canvas.height));
+      const proj = mat4Perspective(38 * Math.PI / 180, aspect, 0.1, 20.0);
+      const view = mat4LookAt(eye, [0, targetY, 0], [0, 1, 0]);
+      return { eye, mvp: mat4Mul(proj, view) };
+    }
+
+    function pickAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (clientX - rect.left) / Math.max(1, rect.width);
+      const ny = 1.0 - (clientY - rect.top) / Math.max(1, rect.height);
+      ensurePickFbo(canvas.width, canvas.height);
+      const px = Math.max(0, Math.min(pickW - 1, Math.floor(nx * pickW)));
+      const py = Math.max(0, Math.min(pickH - 1, Math.floor(ny * pickH)));
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pickFbo);
+      gl.viewport(0, 0, pickW, pickH);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(progPick);
+      bindMainAttrs(progPick);
+      const { mvp } = computeCamera();
+      gl.uniformMatrix4fv(gl.getUniformLocation(progPick, 'uMVP'), false, mvp);
+      gl.uniform1f(gl.getUniformLocation(progPick, 'uScale'), mesh.scale);
+      gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_INT, 0);
+      const pixel = new Uint8Array(4);
+      gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+      const pid = pixel[0];
+      if (pid === 0) {
+        selectedPartIdx = -1;
+        pickToast.classList.remove('show');
+      } else {
+        const partIdx = Math.floor((pid - 1) / 2);
+        showPickedZone(partIdx);
+      }
+    }
+
+    // 触控与鼠标 360° 轨道交互 + 双指缩放 + 点击拾取
+    let dragging = false, movedDist = 0, lastX = 0, lastY = 0, pinchDist = 0;
+    function startDrag(x, y) {
+      dragging = true; movedDist = 0; lastX = x; lastY = y;
+      targetYaw = null; targetPitch = null;
+      velYaw = 0; velPitch = 0;
+    }
+    function moveDrag(x, y) {
+      if (!dragging) return;
+      const dx = x - lastX, dy = y - lastY;
+      movedDist += Math.hypot(dx, dy);
+      lastX = x; lastY = y;
+      if (movedDist > 5 && autoSpin) {
+        autoSpin = false;
+        document.getElementById('btnSpin').classList.remove('on');
+      }
+      yaw -= dx * 0.0105;
+      pitch = Math.max(-1.05, Math.min(1.05, pitch + dy * 0.0085));
+      velYaw = -dx * 0.0085;
+      velPitch = dy * 0.0055;
+    }
+    function endDrag(x, y) {
+      if (dragging && movedDist < 8) {
+        pickAt(x, y);
+      }
+      dragging = false;
+    }
+
+    canvas.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+    window.addEventListener('mouseup', e => endDrag(e.clientX, e.clientY));
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      distance = Math.max(1.15, Math.min(3.5, distance + e.deltaY * 0.0014));
+    }, { passive: false });
+
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        startDrag(e.touches[0].clientX, e.touches[0].clientY);
+      } else if (e.touches.length === 2) {
+        dragging = false;
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      if (e.touches.length === 1) {
+        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+      } else if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (pinchDist > 0) {
+          distance = Math.max(1.15, Math.min(3.5, distance - (d - pinchDist) * 0.005));
+        }
+        pinchDist = d;
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchend', e => {
+      if (e.changedTouches.length === 1 && e.touches.length === 0) {
+        endDrag(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }
+      pinchDist = 0;
+    });
+
+    function resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.floor(window.innerWidth * dpr);
+      const h = Math.floor(window.innerHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w; canvas.height = h;
+      }
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    loader.style.display = 'none';
+
+    const uMVP = gl.getUniformLocation(progMain, 'uMVP');
+    const uScale = gl.getUniformLocation(progMain, 'uScale');
+    const uCamPos = gl.getUniformLocation(progMain, 'uCamPos');
+    const uHeat = gl.getUniformLocation(progMain, 'uHeat[0]');
+    const uSelectedPart = gl.getUniformLocation(progMain, 'uSelectedPart');
+
+    function frame() {
+      resize();
+      if (!dragging) {
+        if (targetYaw !== null) {
+          let diff = targetYaw - yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          yaw += diff * 0.14;
+          pitch += (targetPitch - pitch) * 0.14;
+          if (Math.abs(diff) < 0.004 && Math.abs(targetPitch - pitch) < 0.004) {
+            targetYaw = null; targetPitch = null;
+          }
+        } else if (autoSpin) {
+          yaw += 0.0065;
+        } else {
+          yaw += velYaw;
+          pitch = Math.max(-1.05, Math.min(1.05, pitch + velPitch));
+          velYaw *= 0.92;
+          velPitch *= 0.90;
+        }
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+
+      gl.useProgram(progMain);
+      bindMainAttrs(progMain);
+      const { eye, mvp } = computeCamera();
+      gl.uniformMatrix4fv(uMVP, false, mvp);
+      gl.uniform1f(uScale, mesh.scale);
+      gl.uniform3fv(uCamPos, eye);
+      gl.uniform1fv(uHeat, heatArray);
+      gl.uniform1f(uSelectedPart, selectedPartIdx);
+      gl.drawElements(gl.TRIANGLES, mesh.iCount, gl.UNSIGNED_INT, 0);
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  init().catch(err => {
+    loaderTxt.textContent = '3D 模型加载失败：' + (err && err.message ? err.message : String(err));
+  });
+})();
+</script>
+</body>
+</html>
